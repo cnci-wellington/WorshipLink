@@ -1,12 +1,29 @@
-# WorshipLink — website
+# WorshipLink
 
-Worship presentation app for songs and scripture. Plain HTML, CSS and JavaScript; the desktop apps for Windows, Mac and Linux run this same app.
+Songs, Bible verses and videos on your church's screens. Free, for Windows, Mac and Linux.
 
-This folder is the **website**. You only need it for the optional syncing between computers, phones and tablets (through your church's Google Drive, or since 1.5.0 the website itself on Cloudflare, with a D1 database: `_worker.js` and `_routes.json` must stay at the top of the upload), the phone remote over the internet, phone cameras for the live stream and the Smart TV page. The desktop app works on its own without it.
+- **Website and tutorial videos:** https://www.worshiplink.workers.dev
+- **Download for your computer:** [the latest release](https://github.com/worshiplink/WorshipLink/releases/latest) has one file for Windows (`.exe`), two for Mac (`Apple-chip.dmg` and `Intel.dmg`) and one for Linux (`.deb`)
+- **How to use it:** the [user guide](USER-GUIDE.md), or **Help** in the app
 
-1. Follow **WorshipLink Setup Guide** (once): either Cloudflare only (the library on the website: a D1 database linked as `LIBRARY`, then **Set up syncing… → Cloudflare** on the desktop app), or Cloudflare and Google (it ends with filling in `js/config.js` and uploading this whole folder to Cloudflare, Workers & Pages).
-2. Full instructions for using WorshipLink: [USER-GUIDE.md](USER-GUIDE.md), and the user's manual (`help.html`, also under Help in the app).
+One computer on its own needs nothing else: install the desktop app and it works, also without internet.
 
-When updating to a new version, upload the new folder **with your own `js/config.js`** (copy yours over the new, empty one first).
+## Sharing your songs between computers and phones
 
-KJV is built in (public domain). Add other Bibles (Zefania, OSIS, OpenSong or Beblia XML) with **Settings → Bible → Add a Bible (XML)…**, and songs with **Import…** in the Songs tab (WorshipLink's own files, or songs from CCLI SongSelect, OpenLP, OpenSong, ChordPro, ProPresenter, EasyWorship or plain text). Only add material your church is licensed to use.
+This repository is the **WorshipLink web app**: plain HTML, CSS and JavaScript, and the same app that runs inside the desktop apps. A church that wants to share its songs, schedules and Bibles puts its own copy online, for free:
+
+1. Click **Fork** at the top of this page. You then have your own copy, on your own GitHub account.
+2. In your own Cloudflare account: **Workers & Pages → Create application → From Git repository**, choose your copy, then **Save and Deploy**. Cloudflare makes the library's database by itself (`wrangler.jsonc`).
+3. In the WorshipLink desktop app: **Settings → Library → Set up syncing… → Cloudflare**, type your website's name, and choose your church's password.
+
+A new version later: open your copy on GitHub and click **Sync fork → Update branch**. Your library stays as it is.
+
+The same website can keep the library in your church's Google Drive instead, and it can be uploaded to Cloudflare by hand. The *WorshipLink Setup Guide* has every step for each way. When you upload by hand, put your own `js/config.js` in the new folder first; the one here is empty.
+
+## Good to know
+
+- `_worker.js`, `_routes.json`, `wrangler.jsonc` and `.assetsignore` have to stay at the top of the folder.
+- The website also brings the phone remote over the internet, phone cameras for the live stream, and the page for smart TVs.
+- The King James Version is built in (public domain). Add other Bibles (Zefania, OSIS, OpenSong or Beblia XML) under **Settings → Bible**, and songs with **Import…** (CCLI SongSelect, OpenLP, OpenSong, ChordPro, ProPresenter, EasyWorship or plain text). Only add what your church is licensed to use.
+- Never put a password or a key in this repository. It is public, and so is a fork of it.
+- WorshipLink is free software under the [MIT licence](LICENSE.txt).

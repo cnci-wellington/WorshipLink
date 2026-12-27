@@ -6155,7 +6155,7 @@
         html += `${h && h.db ? '' : `<div class="ref-mode cloud-how" role="group" aria-label="How the website goes online">${[['git', 'From GitHub (easiest)'], ['upload', 'Upload the files']].map(([k, t]) => `<button type="button" data-cl="how" data-v="${k}" class="${git === (k === 'git') ? 'on' : ''}" aria-pressed="${git === (k === 'git')}">${t}</button>`).join('')}</div>`}
           <ol class="cloud-steps${h && h.db ? ' all-done' : ''}">
           ${tick(h && h.app, 1, 'Put the website online', h && h.app ? `${site} · the WorshipLink website is there` : git
-            ? `Your own copy of the WorshipLink repository on GitHub (<b>Fork</b> github.com/cncilnim-rgb/WorshipLink, or the website’s files with its <b>wrangler.jsonc</b> and <b>.assetsignore</b>), then Cloudflare → Workers &amp; Pages → Create application → <b>From Git repository</b> → the repository → <b>Save and Deploy</b>.`
+            ? `Your own copy of the WorshipLink repository on GitHub (<b>Fork</b> github.com/worshiplink/WorshipLink, or the website’s files with its <b>wrangler.jsonc</b> and <b>.assetsignore</b>), then Cloudflare → Workers &amp; Pages → Create application → <b>From Git repository</b> → the repository → <b>Save and Deploy</b>.`
             : `<button type="button" class="btn sm ghost" data-cl="zip">Save the website zip</button> then Cloudflare → Workers &amp; Pages → Create application → the link to <b>Pages</b> (Get started) → <b>Drag and drop your files</b> → the zip. Not <i>Upload your static files</i>: that can’t hold the library.`)}
           ${git ? tick(h && h.db, 2, 'Make the library’s database', 'Cloudflare does this by itself (the website’s wrangler.jsonc)', 'auto') : tick(h && h.db, 2, 'Make the library’s database', `Cloudflare → Storage & databases → D1 → Create, named <b>worshiplink</b> ${copyBtn('worshiplink')}`)}
           ${git ? tick(h && h.db, 3, 'Link it to the website', 'Cloudflare does this by itself', 'auto') : tick(h && h.db, 3, 'Link it to the website', `Your website → Settings → Bindings → D1 database: <b>LIBRARY</b> ${copyBtn('LIBRARY')} → worshiplink, then upload the website again`)}
@@ -7806,7 +7806,7 @@
   // 1.3.0: the download link is set once in the website's js/config.js (desktopLink); a link saved in Settings by an
   // earlier version (settings.json) still counts when config.js has none
   // 0.0.1: without one, WorshipLink's own releases on GitHub (where the desktop apps take their updates: main.js UPDATE_REPO)
-  const DESKTOP_REPO = 'https://github.com/cncilnim-rgb/WorshipLink';
+  const DESKTOP_REPO = 'https://github.com/worshiplink/WorshipLink';
   const deskLink = () => cleanLink((window.CM_CONFIG || {}).desktopLink) || cleanLink(S.settings.desktopLink) || DESKTOP_REPO;
   /* 1.4.2: desktopLink can be a GitHub repository (github.com/owner/name): each computer then downloads its own file
      straight from the release named after this website's version (tag v1.0.1 or, since 1.0.1, 1.0.1 without the v) — the desktop app of the same version.
