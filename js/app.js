@@ -2693,6 +2693,8 @@
       if (v === null || v === undefined || (typeof v === 'number' && isNaN(v))) return;
       S.settings[key] = v; saveSettings(); applySettings();
     });
+    // 1.0.5: a number box, once left, shows the number in use (it could go on showing one that is out of range, or nothing)
+    const shown = (sel, key) => $(sel).addEventListener('change', e => { e.target.value = S.settings[key]; });
     const num = (min, max) => v => { const n = parseInt(v, 10); return isNaN(n) ? NaN : Math.max(min, Math.min(max, n)); };
     bind('#setChurch', 'churchName');
     bind('#setLicence', 'ccliLicence', v => String(v).replace(/\s+/g, ' ').trim().slice(0, 20));
@@ -2706,6 +2708,7 @@
     bind('#setTiCode', 'tithesCode', v => String(v).slice(0, 40)); bind('#setTiRef', 'tithesRef', v => String(v).slice(0, 60));
     bind('#setLtSize', 'ltSize', null, 'change'); bind('#setLtStyle', 'ltStyle', null, 'change');
     bind('#setLtMaxFont', 'ltMaxFont', num(28, 110)); bind('#setLtJoin', 'ltJoin', null, 'change');
+    shown('#setMaxFont', 'maxFont'); shown('#setFade', 'fade'); shown('#setLines', 'linesPerSlide'); shown('#setChars', 'charsPerSlide'); shown('#setLtMaxFont', 'ltMaxFont');
     bind('#setLtSongTitle', 'ltSongTitle', null, 'change'); bind('#setLtRef', 'ltRef', null, 'change');
 
     const img = (input, key) => $(input).addEventListener('change', async e => {
@@ -6019,7 +6022,8 @@
     const at = S.lastSync ? new Date(S.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
     $('#btnLibraryText').textContent = f.notReady ? 'Library not set up yet' : f.offline ? 'No connection · read-only' : closed ? 'Enter the church password' : ro ? 'Read-only · Enter password' : 'Cloudflare';
     btn.title = f.notReady ? 'The library on Cloudflare has no password yet: set it up on the desktop app (Settings → Library → Set up syncing…).'
-      : f.offline ? 'No connection to Cloudflare: the saved copy is used, read-only, until the internet is back.'
+      : f.offline ? (navigator.onLine === false ? 'No connection to Cloudflare: the saved copy is used, read-only, until the internet is back.'
+        : `The church website (${cloudHost(c.site)}) doesn’t answer: the saved copy is used, read-only, until it does.${desk() ? ' Does it have a new name now? Settings → Library → Set up syncing…' : ' Does it have a new address now? Open that one.'}`)   // 1.0.5
       : closed ? 'The library is closed without the church password. Click to enter it.'
       : ro ? 'Read-only: search, preview and present everything. Click to enter the church password and make changes.'
       : `Cloudflare (${cloudHost(c.site)})${at ? ' — last synced ' + at : ''} — click to sync now`;
@@ -6037,7 +6041,8 @@
     let html = `<div class="folder-line"><b>☁ Cloudflare · ${esc(cloudHost(c.site))}</b>${state}</div>
       <p class="hint" style="margin-top:4px">${counts} on this device${S.lastSync ? ', last synced ' + esc(fmtDate(S.lastSync)) : ''}.
         ${f.notReady ? 'The library has no password yet: the first computer sets it up (desktop app, Settings → Library → Set up syncing…).'
-          : f.offline ? 'Presenting works from the saved copy; it syncs again when the internet is back.'
+          : f.offline ? (navigator.onLine === false ? 'Presenting works from the saved copy; it syncs again when the internet is back.'
+            : `The church website doesn’t answer. Presenting works from the saved copy; it syncs again when it answers. ${desk() ? 'Does the website have a new name now? Click <b>Set up syncing…</b> below, choose Cloudflare, and type it.' : 'Does it have a new address now? Open that one instead.'}`)
           : closed ? 'Enter the church password to open the library.'
           : ro ? 'Read-only: search, preview and present everything, but change nothing. Enter the church password to make changes.'
           : 'Changes go straight to Cloudflare; other devices pick them up within about a minute.'}</p>
@@ -6155,7 +6160,7 @@
         html += `${h && h.db ? '' : `<div class="ref-mode cloud-how" role="group" aria-label="How the website goes online">${[['git', 'From GitHub (easiest)'], ['upload', 'Upload the files']].map(([k, t]) => `<button type="button" data-cl="how" data-v="${k}" class="${git === (k === 'git') ? 'on' : ''}" aria-pressed="${git === (k === 'git')}">${t}</button>`).join('')}</div>`}
           <ol class="cloud-steps${h && h.db ? ' all-done' : ''}">
           ${tick(h && h.app, 1, 'Put the website online', h && h.app ? `${site} · the WorshipLink website is there` : git
-            ? `Your own copy of the WorshipLink repository on GitHub (<b>Fork</b> github.com/worshiplink/WorshipLink, or the website’s files with its <b>wrangler.jsonc</b> and <b>.assetsignore</b>), then Cloudflare → Workers &amp; Pages → Create application → <b>From Git repository</b> → the repository → <b>Save and Deploy</b>.`
+            ? `<button type="button" class="btn sm ghost" data-cl="zip">Save the website zip</button> and unzip it. On github.com, make a <b>New repository</b> and upload everything in that folder, with <b>wrangler.jsonc</b> and <b>.assetsignore</b>. Then Cloudflare → Workers &amp; Pages → Create application → <b>From Git repository</b> → the repository → <b>Save and Deploy</b>.`
             : `<button type="button" class="btn sm ghost" data-cl="zip">Save the website zip</button> then Cloudflare → Workers &amp; Pages → Create application → the link to <b>Pages</b> (Get started) → <b>Drag and drop your files</b> → the zip. Not <i>Upload your static files</i>: that can’t hold the library.`)}
           ${git ? tick(h && h.db, 2, 'Make the library’s database', 'Cloudflare does this by itself (the website’s wrangler.jsonc)', 'auto') : tick(h && h.db, 2, 'Make the library’s database', `Cloudflare → Storage & databases → D1 → Create, named <b>worshiplink</b> ${copyBtn('worshiplink')}`)}
           ${git ? tick(h && h.db, 3, 'Link it to the website', 'Cloudflare does this by itself', 'auto') : tick(h && h.db, 3, 'Link it to the website', `Your website → Settings → Bindings → D1 database: <b>LIBRARY</b> ${copyBtn('LIBRARY')} → worshiplink, then upload the website again`)}
@@ -6896,7 +6901,7 @@
         carry = { files: await CMLocal.offlineFiles(), style };
         // a safety copy first, in the library folder (if the internet drops while copying, nothing is lost)
         job.set({ detail: 'A safety copy first, in the library folder on this computer…' });
-        try { carry.copy = await CMLocal.saveCopy(carry.files, 'Before Google Drive ' + new Date().toISOString().slice(0, 10)); }
+        try { carry.copy = await CMLocal.saveCopy(carry.files, 'Before Google Drive ' + localDate()); }
         catch (e) { throw new Error('a safety copy of this computer’s library could not be saved first: ' + e.message); }
         const o = job.steps[at('open')]; o.title = 'Copy this computer’s library into Google Drive'; o.sub = 'Then it is the library of every computer and phone';
       } else job.stepNote(at('check'), `The library is there${CMDrive.email ? ' (' + CMDrive.email + ')' : ''}`);
@@ -7612,7 +7617,8 @@
     $('#updateOk').onclick = () => { $('#updateBar').hidden = true; try { localStorage.setItem('cm-update-ok', site); } catch (e) { /* ignore */ } };
   }
   // 0.0.1: the other way round — this desktop app (updated from GitHub) is newer than the church's own website, which
-  // doesn't update itself: a bar with Save the website zip (to upload to Cloudflare; a website from GitHub: Sync fork)
+  // doesn't update itself: a bar with Save the website zip (to upload to Cloudflare; a website from GitHub: its files go in the
+  // repository). 1.0.5: the website's own js/config.js goes into that zip (siteZip in the desktop app's main.js)
   async function churchSiteVersion() {
     const d = desk();
     try {
@@ -7620,15 +7626,22 @@
       return (await d.siteVersion()) || '';
     } catch (e) { return ''; }
   }
+  // The newer website as a zip, with the settings the church's website has now (1.0.5)
+  async function saveSiteZip() {
+    try {
+      const p = await desk().siteZip({ keep: true, site: S.cloud && S.cloud.site ? S.cloud.site : '' });
+      if (p) toast(`Saved: ${p}. Upload it to your Cloudflare Pages project (Create deployment), or put its files in the website’s GitHub repository, over the old ones.`, '', 'sitezip', 15000);
+    } catch (e) { toast('Not saved: ' + jobWhy(e), 'warn', 'sitezip', 12000); }
+  }
   async function checkSiteOlder() {
     const site = await churchSiteVersion(), v = window.CM_VERSION;
     S.siteVer = site; renderUpdateBox();
     if (!site || !newerThan(v, site)) return;
     const key = site + '>' + v;
     if (!$('#updateBar').hidden || lsGet('cm-site-older-later') === key) return;   // (the app's own update comes first)
-    $('#updateText').innerHTML = `<b>Your church website has WorshipLink ${esc(site)}</b>; this computer has ${esc(v)}. Update the website too: save its zip and upload it to Cloudflare (a website from GitHub: <b>Sync fork</b> there).`;
+    $('#updateText').innerHTML = `<b>Your church website has WorshipLink ${esc(site)}</b>; this computer has ${esc(v)}. Update the website too: save its zip and upload it to Cloudflare (a website from GitHub: put the files of the zip in its repository).`;
     $('#updateNow').hidden = false; $('#updateNow').textContent = 'Save the website zip';
-    $('#updateNow').onclick = async () => { try { const p = await desk().siteZip(null); if (p) toast(`Saved: ${p}. Upload it to your Cloudflare Pages project (Create deployment), or update the GitHub repository.`, '', 'sitezip', 15000); } catch (e) { toast('Not saved: ' + jobWhy(e), 'warn'); } };
+    $('#updateNow').onclick = () => saveSiteZip();
     $('#updateOk').textContent = 'Later';
     $('#updateOk').onclick = () => { $('#updateBar').hidden = true; lsSet('cm-site-older-later', key); keepNow(); };
     $('#updateBar').hidden = false;
@@ -7680,7 +7693,7 @@
     const there = S.updBusy ? 'checking…' : r.error ? esc(r.error) : r.version ? `${esc(r.version)}${r.date ? ' · ' + esc(fmtDate(Date.parse(r.date))) : ''}` : repo ? 'not checked yet' : '—';
     const sv = S.siteVer, svOld = !!sv && newerThan(v, sv);
     box.innerHTML = `<div class="upd-row"><span><b>This computer</b>WorshipLink ${esc(v)}${os ? ' · ' + os : ''}</span><span style="text-align:right"><b>On GitHub</b>${there}</span></div>
-      ${sv ? `<p class="hint${svOld ? ' warn' : ''}">The church website has WorshipLink ${esc(sv)}${svOld ? ': older than this computer. Update it: <button type="button" class="fr-link" data-upd="sitezip">Save the website zip</button> and upload it to Cloudflare (or Sync fork on GitHub).' : '.'}</p>` : ''}
+      ${sv ? `<p class="hint${svOld ? ' warn' : ''}">The church website has WorshipLink ${esc(sv)}${svOld ? ': older than this computer. Update it: <button type="button" class="fr-link" data-upd="sitezip">Save the website zip</button> and upload it to Cloudflare (a website from GitHub: put its files in the repository).' : '.'}</p>` : ''}
       <div class="btn-row">${newer ? '<button type="button" class="btn sm primary" data-upd="now">Update now…</button>' : ''}<button type="button" class="btn sm" data-upd="check"${repo && !S.updBusy ? '' : ' disabled'}>Check now</button></div>
       <label class="check"><input type="checkbox" id="updAuto"${lsGet(UPD_AUTO) === 'off' ? '' : ' checked'}> Check for updates when WorshipLink opens</label>`;
   }
@@ -7722,7 +7735,7 @@
         const a = b.dataset.upd;
         if (a === 'now') openUpdateDialog(S.update);
         else if (a === 'check') { checkGitHubUpdate(true); checkSiteOlder(); }
-        else if (a === 'sitezip') { try { const p = await desk().siteZip(null); if (p) toast(`Saved: ${p}`, '', 'sitezip', 12000); } catch (x) { toast('Not saved: ' + jobWhy(x), 'warn'); } }
+        else if (a === 'sitezip') await saveSiteZip();
       });
       box.addEventListener('change', e => { if (e.target.id === 'updAuto') lsSet(UPD_AUTO, e.target.checked ? '' : 'off'); });
     }

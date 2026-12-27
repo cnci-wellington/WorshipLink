@@ -550,7 +550,7 @@
     list.innerHTML = slots.map(s => `<div class="cam-card" data-n="${s.n}">
       <div class="cam-prev"><video muted autoplay playsinline></video><span class="cam-live">● LIVE</span><span class="cam-wait"></span></div>
       <div class="cam-main">
-        <div class="cam-top"><span class="cam-title"><b>Camera ${s.n}</b><input type="text" data-k="name" maxlength="24" placeholder="Name (e.g. Pulpit)"></span><span class="cam-st"></span></div>
+        <div class="cam-top"><span class="cam-title"><b>Camera ${s.n}</b><input type="text" data-k="name" maxlength="24" placeholder="e.g. Pulpit" aria-label="Name of camera ${s.n}" title="The name of this camera"></span><span class="cam-st"></span></div>
         <div class="cam-sets"></div>
         <p class="hint cam-note"></p>
         <div class="cam-btns"><button type="button" class="btn sm" data-a="stream">Show on stream</button><button type="button" class="btn sm ghost danger" data-a="kick">Disconnect</button><button type="button" class="btn sm" data-a="copy">Copy camera link</button></div>

@@ -1,4 +1,4 @@
-# WorshipLink — User Guide (version 1.0.4)
+# WorshipLink — User Guide (version 1.0.5)
 
 A worship presentation app for songs and scripture, in the spirit of EasyWorship, ProPresenter and FreeShow.
 
@@ -58,14 +58,14 @@ The library — songs, Bibles, backgrounds (pictures and moving backgrounds), sc
         └── each device keeps a saved copy of the whole library: it presents without internet (read-only)
 ```
 
-**What you received** (WorshipLink 1.0.4)
+**What you received** (WorshipLink 1.0.5)
 
 | Folder | What it is |
 |---|---|
 | `Web/church-app/` | The website, for the optional syncing (Setup Guide). `js/config.js` holds your Google settings; it comes empty. |
-| `Windows Desktop/` | Desktop app for Windows 10 / 11 (64-bit): `WorshipLink-Setup-1.0.4.exe`, the setup program |
-| `Linux Desktop/` | Desktop app for Linux (64-bit) with `.deb` packages (Ubuntu, Linux Mint, Debian…): `worshiplink_1.0.4_amd64.deb` |
-| `Apple Desktop/` | Desktop app for Mac: `WorshipLink-1.0.4-Mac-Apple-chip.dmg` for M1 and later, `WorshipLink-1.0.4-Mac-Intel.dmg` for Intel Macs |
+| `Windows Desktop/` | Desktop app for Windows 10 / 11 (64-bit): `WorshipLink-Setup-1.0.5.exe`, the setup program |
+| `Linux Desktop/` | Desktop app for Linux (64-bit) with `.deb` packages (Ubuntu, Linux Mint, Debian…): `worshiplink_1.0.5_amd64.deb` |
+| `Apple Desktop/` | Desktop app for Mac: `WorshipLink-1.0.5-Mac-Apple-chip.dmg` for M1 and later, `WorshipLink-1.0.5-Mac-Intel.dmg` for Intel Macs |
 | `Starter Library/` | *WorshipLink Starter Library*: 8 public-domain hymns and two public-domain Bibles (Young's Literal Translation, Ang Dating Biblia 1905) to import with **Import a library folder…** (section 5). KJV is built into the app. |
 | `Developer/` | The source code (website and Electron desktop project, with `DEVELOPER-GUIDE.md`) and the automated tests |
 | `Documents/` | *START HERE*, the *WorshipLink Setup Guide*, the user's manual (.docx and .pdf), this guide, the release notes (`RELEASE-NOTES.md`) and the licence |
@@ -79,11 +79,18 @@ The library — songs, Bibles, backgrounds (pictures and moving backgrounds), sc
 2. **Add and change things in the app**, not by uploading files into the Drive folder by hand (the app can't see files it didn't put there).
 3. **Changes need internet.** Offline, a device shows its saved copy and everything still presents, but nothing can be changed until it's back online.
 
+**New in 1.0.5** (28 December 2026: putting a church's website online starts with the web app's zip; nothing has to be set up again)
+- **A church's own website starts with a zip.** WorshipLink's GitHub keeps only the downloads, so there is nothing to copy (**Fork**) there. **Save the website zip** (Settings → Library → Set up syncing…), or download the web app at www.worshiplink.workers.dev, unzip it, and put its files in a repository of your own on GitHub; or upload the zip to Cloudflare Pages. A church that has its website already changes nothing.
+- **Fixed: Save the website zip, for a newer version of the church's website,** now has the website's own settings (`js/config.js`) in it. It held an empty one before: a church on Google Drive that forgot to put its own back could no longer sign in on the website.
+- **The church's website has a new name?** A computer that can't find it now says what to do: *Set up syncing…*, and type the new name.
+- **Fixed: Settings didn't always close with ✕.** After typing a number that isn't one of a box's steps, such as 90 for **Max text size**, the ✕ did nothing (Esc still worked). A number box also shows the number in use again once you leave it, also when the one you typed was too big or too small.
+- **Fixed: the safety copy made when a computer first goes online with Google Drive** (*Before Google Drive* and the date) had the day before's date when it was made in the morning in New Zealand or Australia.
+
 **New in 1.0.4** (27 December 2026: Settings → Updates is simpler; nothing has to be set up again)
 - **The GitHub address is no longer in Settings → Updates.** Updates always come from WorshipLink's own GitHub, so there is nothing to type or save there. **Check now** and **Check for updates when WorshipLink opens** stay. A computer where another address was once saved uses WorshipLink's own as well.
 
 **New in 1.0.3** (27 December 2026: WorshipLink has its own GitHub and its own website; nothing has to be set up again)
-- **Updates come from WorshipLink's own GitHub**, github.com/worshiplink/WorshipLink. The desktop app looks there for a new version, the website's **Desktop app** button downloads from there, and a church's own website starts as a copy (**Fork**) of it.
+- **Updates come from WorshipLink's own GitHub**, github.com/worshiplink/WorshipLink. The desktop app looks there for a new version, and the website's **Desktop app** button downloads from there.
 - **A computer on 1.0.2 or older doesn't know the new address yet.** Install the newest version on it once by hand; or open **Settings**, choose **Expert**, type the new address under **Updates** and click **Save**, and **Update now…** works as usual. The library, the settings and the screens stay as they are.
 - **Fixed: on a phone, Help was a little wider than the screen** and slid sideways.
 - **Tutorial videos on the internet:** twenty short ones, 35 minutes in all, at https://www.worshiplink.workers.dev/videos. Help links to them.
@@ -184,7 +191,7 @@ The library — songs, Bibles, backgrounds (pictures and moving backgrounds), sc
 
 **Updating to a new version**
 1. **Website:** upload the new `Web/church-app` folder to Cloudflare as before, but **keep your own `js/config.js`** (copy yours over the new, empty one). From 1.4.2 its `siteUrl` and `castAppId` are no longer used (they can stay or be deleted).
-2. **Desktop apps (0.0.1): they update themselves from GitHub.** When WorshipLink opens and the latest **GitHub release** of the WorshipLink repository (github.com/worshiplink/WorshipLink) is newer (its name is the version, `1.0.1` or `v1.0.1`; its notes are *What's new*), a bar says so: **Update now…** downloads the Windows installer with a progress card (**Cancel** is safe), closes WorshipLink and opens the installer (Windows may say *Windows protected your PC*: **More info → Run anyway**). On a Mac or Linux the file opens in the browser. **Later** waits for a still newer version. **Settings → Updates** has **Check now** and the check at start (on or off). It works in Offline mode too; it only needs the internet. **The church website doesn't update itself:** when it is older than the desktop app, a bar says so with **Save the website zip** (upload it to Cloudflare; a website from GitHub: **Sync fork**). For a release: on GitHub, **Releases → Draft a new release**, tag `v` and the version, paste the release notes, attach `WorshipLink-Setup-<version>.exe` (and the Mac and Linux files), **Publish release**. Or install the new version on each computer by hand, over the old one (section 4). They keep their library, settings and sign-in. (Before 1.1.0 the desktop app was a folder or a single file, nothing installed: after installing 1.1.0, delete the old one and its shortcuts.)
+2. **Desktop apps (0.0.1): they update themselves from GitHub.** When WorshipLink opens and the latest **GitHub release** of the WorshipLink repository (github.com/worshiplink/WorshipLink) is newer (its name is the version, `1.0.1` or `v1.0.1`; its notes are *What's new*), a bar says so: **Update now…** downloads the Windows installer with a progress card (**Cancel** is safe), closes WorshipLink and opens the installer (Windows may say *Windows protected your PC*: **More info → Run anyway**). On a Mac or Linux the file opens in the browser. **Later** waits for a still newer version. **Settings → Updates** has **Check now** and the check at start (on or off). It works in Offline mode too; it only needs the internet. **The church website doesn't update itself:** when it is older than the desktop app, a bar says so with **Save the website zip** (upload it to Cloudflare; a website from GitHub: put the files of the zip in its repository, over the old ones). From 1.0.5 the zip has the website's own `js/config.js` in it. For a release: on GitHub, **Releases → Draft a new release**, tag `v` and the version, paste the release notes, attach `WorshipLink-Setup-<version>.exe` (and the Mac and Linux files), **Publish release**. Or install the new version on each computer by hand, over the old one (section 4). They keep their library, settings and sign-in. (Before 1.1.0 the desktop app was a folder or a single file, nothing installed: after installing 1.1.0, delete the old one and its shortcuts.)
 3. Phones, tablets and laptops that use the website switch to the new version by themselves (or reload the page).
 Update every computer around the same time.
 
@@ -259,9 +266,11 @@ The library can live on the church website itself, in the church's own Cloudflar
 
 **The first password, 1234.** The website or any computer can start with it, so a church without the desktop app can begin on the website (Enter password → 1234). While it is 1234, anyone who finds the website address can change the library: every device with the password says so, in a message and in Settings → Library, until someone chooses the church's own with **Change password…** (on the website too).
 
-**Tip: the website from GitHub (no uploads for new versions).** Put the files of `church-app` (with `wrangler.jsonc` and `.assetsignore`, which come with it) at the top of a GitHub repository of your own, or make a copy of the WorshipLink repository with GitHub's **Fork**. Then **Workers & Pages → Create application → From Git repository → GitHub** → the repository → **Save and Deploy** (no build command; Cloudflare reads `wrangler.jsonc`). Cloudflare then publishes the website by itself whenever the files in GitHub change (a fork: **Sync fork** on GitHub for a new WorshipLink version). A project made by drag and drop can't be switched to GitHub later, so choose before setting up. With Google Drive, the repository holds your filled-in `js/config.js`, so keep it **private** (a private repository of your own, not a fork); Cloudflare makes the library's database anyway, but the website keeps to Google Drive while that database is unused. (A Pages project can take the website from GitHub too: the link to **Pages** under **Create application** → **Import an existing Git repository**; then link the database in its Settings → Bindings.)
+**Tip: the website from GitHub (no database steps).** **Save the website zip** and unzip it (or take the `church-app` folder), and put its files, with `wrangler.jsonc` and `.assetsignore`, at the top of a GitHub repository of your own: **New repository**, then **uploading an existing file**. (On a Mac, press **Cmd+Shift+.** in Finder first: names that start with a dot are hidden.) Then **Workers & Pages → Create application → From Git repository → GitHub** → the repository → **Save and Deploy** (no build command; Cloudflare reads `wrangler.jsonc`). Cloudflare then publishes the website by itself whenever the files in GitHub change: for a new WorshipLink version, put the new files there, over the old ones. A project made by drag and drop can't be switched to GitHub later, so choose before setting up. With Google Drive, the repository holds your filled-in `js/config.js`, so keep it **private**; Cloudflare makes the library's database anyway, but the website keeps to Google Drive while that database is unused. (A Pages project can take the website from GitHub too: the link to **Pages** under **Create application** → **Import an existing Git repository**; then link the database in its Settings → Bindings.)
 
 **Another computer joins:** **Set up syncing… → Cloudflare**, the website name, **Check**, then the church password and **Connect** (empty: read-only). **Remember on this computer** keeps it connected after a restart, until it is removed or the password changes. The church's library then replaces what was on that computer. After 5 wrong passwords, wait 10 minutes.
+
+**The church's website has a new name** (someone changed it in Cloudflare): computers say **No connection · read-only** and present from their saved copy. On each one, **Set up syncing… → Cloudflare**, the new name, **Check**, the church password, **Connect**. On phones and tablets, open the new address. The library itself stays as it is.
 
 **On the website** the library opens read-only (**Read-only · Enter password** at the top): click it and type the password to make changes on that device. With the password, the website's **Settings → Library** has the devices, **Change password…** and **Read-only / Closed** too; **Sign out of this device** makes it read-only again.
 
@@ -285,7 +294,7 @@ Each computer installs it once, with the installer for its system (1.1.0; before
 **Getting it onto a computer:** on that computer, open your WorshipLink website and click **Desktop app** at the top. With the installers in a GitHub release (1.4.2), it downloads the file this computer needs straight away; with a Google Drive folder, it names the file and opens the folder. Without a `desktopLink` in `js/config.js` (0.0.1), it uses WorshipLink's own releases on GitHub (github.com/worshiplink/WorshipLink); set one only to send people somewhere else — the *WorshipLink Setup Guide*, step 4 and *The desktop app on GitHub*. Or download the file from the page where you got WorshipLink (Windows, Mac or Linux, below). Later versions: the desktop app offers them itself (Update now…).
 
 ### Windows 10 / 11
-1. Open `WorshipLink-Setup-1.0.4.exe`. If the browser says it isn't commonly downloaded, choose **Keep**.
+1. Open `WorshipLink-Setup-1.0.5.exe`. If the browser says it isn't commonly downloaded, choose **Keep**.
 2. The first time, Windows may say **"Windows protected your PC"**: click **More info → Run anyway**. (The app isn't signed with a paid code-signing certificate.)
 3. Choose **Only for me** (it goes in your own folder; no administrator needed) or **Anyone who uses this computer** (asks for an administrator), click **Next**, keep the folder it offers, and click **Install**.
 4. **WorshipLink Desktop** is added to the **Start menu** and the **desktop**. Leave **Run WorshipLink** ticked and click **Finish** to open it.
@@ -295,7 +304,7 @@ Each computer installs it once, with the installer for its system (1.1.0; before
 *A computer with WorshipLink from before 1.1.0* (a WorshipLink folder or a single `WorshipLink.exe`, nothing installed): install 1.1.0, then delete the old folder or file and any shortcut to it. Nothing else moves.
 
 ### Mac
-1. Choose the right file: **Apple menu → About This Mac**. *Chip: Apple M…* → `WorshipLink-1.0.4-Mac-Apple-chip.dmg`; *Processor: Intel…* → `WorshipLink-1.0.4-Mac-Intel.dmg`.
+1. Choose the right file: **Apple menu → About This Mac**. *Chip: Apple M…* → `WorshipLink-1.0.5-Mac-Apple-chip.dmg`; *Processor: Intel…* → `WorshipLink-1.0.5-Mac-Intel.dmg`.
 2. Double-click it. In the window that opens, drag **WorshipLink** onto **Applications**. Then eject the WorshipLink disk (⏏ next to it in Finder's sidebar).
 3. The first time, macOS blocks it because it isn't signed by an Apple-registered developer:
    - **macOS 15 (Sequoia) and later:** open WorshipLink from Applications → **Done** → **System Settings → Privacy & Security** → scroll down to **Security** → *"WorshipLink" was blocked…* → **Open Anyway** → **Open Anyway** → enter your Mac password.
@@ -307,7 +316,7 @@ Each computer installs it once, with the installer for its system (1.1.0; before
 
 ### Linux (64-bit, .deb)
 For Ubuntu, Linux Mint, Debian, Zorin OS, Pop!_OS and the other Linux systems that install `.deb` packages.
-1. Install `worshiplink_1.0.4_amd64.deb`: right-click it → **Open With → App Center** (Ubuntu; elsewhere, the system's software installer) → **Install**, and type your password. Or in a terminal, in the folder with the file: `sudo apt install ./worshiplink_1.0.4_amd64.deb`.
+1. Install `worshiplink_1.0.5_amd64.deb`: right-click it → **Open With → App Center** (Ubuntu; elsewhere, the system's software installer) → **Install**, and type your password. Or in a terminal, in the folder with the file: `sudo apt install ./worshiplink_1.0.5_amd64.deb`.
 2. Open **WorshipLink Desktop** from the applications menu (or type `worshiplink` in a terminal).
 3. **A new version:** install its `.deb` the same way; it replaces the old one. The library, settings and sign-in stay.
 4. **To remove it:** `sudo apt remove worshiplink` (the library and settings stay in your home folder).
@@ -360,7 +369,7 @@ The button at the top of the window, next to the church name, shows where the de
 |---|---|
 | **Google Drive** | Signed in and online. Changes are allowed and go straight to Google Drive. Click it to sync now. |
 | **Sign in to Google** (gold) | Not signed in, or the sign-in ran out. The saved copy is shown, **read-only**. Click to sign in. |
-| **No connection · read-only** | No connection to Google. The saved copy is used; changes are possible again when the internet is back. (Since 1.0.0 also when the desktop app starts without a connection — before, it said *Sign in to Google*. It reconnects by itself; clicking tries at once, no sign-in needed.) |
+| **No connection · read-only** | No connection to the library online. The saved copy is used; changes are possible again when the internet is back. The internet works, and it still says this: the church's website may have a new name (*Set up syncing…*). (Since 1.0.0 also when the desktop app starts without a connection — before, it said *Sign in to Google*. It reconnects by itself; clicking tries at once, no sign-in needed.) |
 | **Offline mode** (amber, desktop app) | Switched to Offline mode on purpose: the library folder on this computer is used and changed, and nothing is synced. Click it to open Settings → Library. See [Online and Offline mode](#online-and-offline-mode-desktop-app). |
 | **Cloudflare** (0.0.1) | The library is on the church website on Cloudflare and this device has the church password. Changes go straight to Cloudflare. Click it to sync now. |
 | **Read-only · Enter password** (0.0.1) | The library is on Cloudflare, without the church password on this device: everything can be searched, previewed and presented, nothing changed. Click it to type the password. (**Enter the church password**: the library is Closed without it.) |

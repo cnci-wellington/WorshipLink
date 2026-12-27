@@ -730,7 +730,10 @@ body.sched-ro .sched-list .x, body.sched-ro .sched-list .mv { display: none !imp
 .notes-lbl { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; cursor: pointer; color: var(--accent); font-weight: 700; letter-spacing: .08em; font-size: 12.5px; text-transform: uppercase; padding: 0; flex: none; }
 .notes-lbl .ic { width: 15px; height: 15px; }
 #notesName { width: 240px; flex: 0 1 240px; font-weight: 600; }
-.notes-meta { color: var(--muted); font-size: 12.5px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 1.0.5: with less than 100 px for its words it isn't shown (a laptop showed only “K…”): it then goes to a second line, which is cut off */
+.notes-meta { color: var(--muted); font-size: 12.5px; line-height: 18px; flex: 1; min-width: 0; height: 18px; display: flex; flex-wrap: wrap; overflow: hidden; }
+.notes-meta::before { content: ''; width: 1px; height: 18px; flex: none; }
+.notes-meta > span { flex: 1 0 100px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .notes-loop { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font-size: 13px; white-space: nowrap; flex: none; color: var(--t-c9cdd6); }
 .notes-loop .ic { width: 15px; height: 15px; }
 .notes-loop input { accent-color: var(--accent); margin: 0; }
@@ -1515,6 +1518,9 @@ body.ui-standard .x-expert { display: none !important; }
 /* 0.0.1: updates from GitHub (Settings → Updates, Update now…) */
 .upd-row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; }
 .upd-row b { display: block; color: var(--text); }
+#updBox > .hint { margin-top: 8px; }
+#updBox > .btn-row { margin-top: 10px; }
+#updBox > .check { margin-top: 10px; }
 .upd-dialog { width: min(520px, 94vw); }
 .upd-dialog .dlg-body { display: grid; gap: 12px; max-height: min(64vh, 560px); overflow: auto; }
 .upd-dialog p { margin: 0; }

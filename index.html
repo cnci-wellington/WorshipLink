@@ -201,8 +201,8 @@ if (/^https?:$/.test(location.protocol)) document.write('<link rel="manifest" hr
       <div class="notes-grip" id="notesGrip" title="Drag to make the notes bigger or smaller. Drag right down to fold them away."></div>
       <div class="notes-head">
         <button type="button" class="notes-lbl" id="notesToggle" title="Open or fold the notes"><svg class="ic"><use href="#i-pen"/></svg>Notes</button>
-        <input type="text" id="notesName" maxlength="120" placeholder="Name of these notes (never shown on the screen)" autocomplete="off">
-        <span class="notes-meta" id="notesMeta"></span>
+        <input type="text" id="notesName" maxlength="120" placeholder="Notes name" title="The name of these notes: only for you, it is never shown on the screen" autocomplete="off">
+        <span class="notes-meta"><span id="notesMeta"></span></span>
         <label class="notes-loop" title="While the notes are on the screen, move to the next slide every 10 seconds and start again after the last"><input type="checkbox" id="notesLoop"><svg class="ic"><use href="#i-loop"/></svg>Loop <b>10 s</b></label>
         <button type="button" class="btn sm" id="notesShowSel" title="Put only the selected words on the screen, large"><svg class="ic"><use href="#i-play"/></svg>Show selection</button>
         <button type="button" class="btn sm primary" id="notesShow" title="Put the slide the cursor is in on the screen (Ctrl+Shift+Enter)"><svg class="ic"><use href="#i-play"/></svg>Show this slide</button>
@@ -619,7 +619,7 @@ if (/^https?:$/.test(location.protocol)) document.write('<link rel="manifest" hr
 <!-- Settings -->
 <dialog id="settingsDialog" class="dialog settings-dialog">
   <form method="dialog">
-    <div class="dlg-head"><h3>WorshipLink Settings</h3><span class="dlg-ver" id="appVer"></span><button class="btn icon-only ghost" value="close" title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-head"><h3>WorshipLink Settings</h3><span class="dlg-ver" id="appVer"></span><button class="btn icon-only ghost" value="close" formnovalidate title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <!-- 1.4.2: one column, in this order: Theme, Keyboard shortcuts, Library, Slide style, Bible, Church info, Tithes, Data.
          (Output screen moved to the Main Screen and Stage buttons; the Slides settings are part of Slide style.) -->
     <div class="dlg-body settings">
