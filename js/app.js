@@ -7638,7 +7638,8 @@
      (its tag is the version, its notes What's new) and finds this computer's file in it. A newer one: a bar under the
      top bar (Update now… / Later — Later until a still newer one), and Settings → Updates. Update now… says what's new
      and downloads the Windows installer with a progress card (Cancel removes the part made); then WorshipLink closes
-     and the installer opens. Mac and Linux: the file opens in the browser. Nothing is installed without a click. */
+     and the installer opens. Mac and Linux: the file opens in the browser. Nothing is installed without a click.
+     1.0.4: the repository is always WorshipLink's own (main.js UPDATE_REPO); its address is no longer in Settings. */
   const UPD_LATER = 'cm-update-later', UPD_AUTO = 'cm-update-auto';
   // the release notes' lines, without their headings (## What's new) and Markdown marks
   // 1.0.1: a list mark is only one when a space follows it. A line that began in bold kept a star ("*1.0.0 is the first…" in the
@@ -7681,10 +7682,7 @@
     box.innerHTML = `<div class="upd-row"><span><b>This computer</b>WorshipLink ${esc(v)}${os ? ' · ' + os : ''}</span><span style="text-align:right"><b>On GitHub</b>${there}</span></div>
       ${sv ? `<p class="hint${svOld ? ' warn' : ''}">The church website has WorshipLink ${esc(sv)}${svOld ? ': older than this computer. Update it: <button type="button" class="fr-link" data-upd="sitezip">Save the website zip</button> and upload it to Cloudflare (or Sync fork on GitHub).' : '.'}</p>` : ''}
       <div class="btn-row">${newer ? '<button type="button" class="btn sm primary" data-upd="now">Update now…</button>' : ''}<button type="button" class="btn sm" data-upd="check"${repo && !S.updBusy ? '' : ' disabled'}>Check now</button></div>
-      <label class="check"><input type="checkbox" id="updAuto"${lsGet(UPD_AUTO) === 'off' ? '' : ' checked'}> Check for updates when WorshipLink opens</label>
-      ${repo ? `<p class="hint">From <b>github.com/${esc(repo)}</b> → Releases: the latest release, named after the version (for example 1.0.1 or v1.0.1), with this computer's installer in it.</p>`
-        : '<p class="hint">No GitHub repository is set for updates yet. Paste the address of the WorshipLink repository (its releases hold the installers):</p>'}
-      <div class="upd-repo${repo ? ' x-expert' : ''}"><input id="updRepo" type="text" placeholder="github.com/yourname/worshiplink" autocomplete="off" spellcheck="false" value="${esc(repo)}"><button type="button" class="btn sm" data-upd="repo">Save</button></div>`;
+      <label class="check"><input type="checkbox" id="updAuto"${lsGet(UPD_AUTO) === 'off' ? '' : ' checked'}> Check for updates when WorshipLink opens</label>`;
   }
   function openUpdateDialog(r) {
     if (!r || !r.version) return;
@@ -7725,12 +7723,6 @@
         if (a === 'now') openUpdateDialog(S.update);
         else if (a === 'check') { checkGitHubUpdate(true); checkSiteOlder(); }
         else if (a === 'sitezip') { try { const p = await desk().siteZip(null); if (p) toast(`Saved: ${p}`, '', 'sitezip', 12000); } catch (x) { toast('Not saved: ' + jobWhy(x), 'warn'); } }
-        else if (a === 'repo') {
-          const v = $('#updRepo').value.trim();
-          try { S.updRepo = await desk().update.repo(v); } catch (x) { return; }
-          if (v && !S.updRepo.repo) { toast('That isn’t a GitHub repository address: for example github.com/yourname/worshiplink', 'warn', 'upd', 8000); renderUpdateBox(); return; }
-          renderUpdateBox(); if (S.updRepo.repo) checkGitHubUpdate(true);
-        }
       });
       box.addEventListener('change', e => { if (e.target.id === 'updAuto') lsSet(UPD_AUTO, e.target.checked ? '' : 'off'); });
     }
