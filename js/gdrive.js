@@ -180,6 +180,7 @@
     if (!crevs || Date.now() - crevsAt > 3000) { const r = await capi('revs'); canBulk(r); crevs = r.revs || {}; crevsAt = Date.now(); }
     return crevs;
   }
+  const askAnew = () => { crevsAt = 0; };   // 1.0.6: before a save, and when someone asks: not from the last three seconds
   const CPART = 1900000;
   class CloudError extends Error { constructor(m, status, more) { super(m); this.name = 'CloudError'; this.status = status; Object.assign(this, more || {}); } }
   function setCloud(c) {
@@ -271,8 +272,10 @@
     return out;
   }
   // bytes (Uint8Array or Blob) into the library: one request, or pieces then one to finish; onPart(done, total) after each
-  async function cput(target, key, name, data, onPart) {
-    const size = sizeOf(data), base = `put?dir=${encodeURIComponent(key)}&name=${encodeURIComponent(name)}`;
+  // 1.0.6: from: the id of the version this one was made from ('' for none): the server refuses (e.changed) when another
+  // device has saved in the meantime (a server before 1.0.6 doesn't look at it)
+  async function cput(target, key, name, data, onPart, from) {
+    const size = sizeOf(data), base = `put?dir=${encodeURIComponent(key)}&name=${encodeURIComponent(name)}` + (from === undefined ? '' : '&from=' + encodeURIComponent(from));
     if (size > CMAX) throw new CloudError(`${name.replace(/^c[a-z0-9]+-v[a-z0-9]+-/i, '')} is ${(size / 1048576).toFixed(size < CMAX + 52429 ? 2 : 1)} MB: on Cloudflare a file can be up to ${CMAX / 1048576} MB`, 413, { tooBig: true });
     const send = (path, body) => cfetch(target.site, path, { method: 'POST', body }, target.token);
     if (size <= CPART) { const r = await send(base, data); if (onPart) onPart(size, size); return r; }
@@ -285,8 +288,8 @@
     }
     return send(`${base}&blob=${blob}&parts=${n}&size=${size}`);
   }
-  async function cupload(key, name, data, onPart) {
-    const r = await cput(cloud, key, name, data, onPart);
+  async function cupload(key, name, data, onPart, from) {
+    const r = await cput(cloud, key, name, data, onPart, from);
     const e = { id: r.id, mtime: r.mtime, size: r.size };
     index[key].set(name, e); noteMine(key, name, e);
     return e;
@@ -595,10 +598,10 @@
     await pc.saveIndex();
     return { added, total: todo.length };
   }
-  async function upload(key, name, data, mime) {
+  async function upload(key, name, data, mime, from) {
     if (offline) return saveLocal(key, name, typeof data === 'string' ? new TextEncoder().encode(data) : data);
     const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
-    if (cloud) { const e = await cupload(key, name, bytes); if (PC()) await PC().put(key, name, e, bytes); return e; }
+    if (cloud) { const e = await cupload(key, name, bytes, null, from); if (PC()) await PC().put(key, name, e, bytes); return e; }
     const d = await ensureFolders();
     const existing = index[key].get(name);
     const fields = 'fields=id,modifiedTime,size';
@@ -738,14 +741,17 @@
   async function deleteBible(name) { await trash('bibles', name); }
 
   /* ---------- Schedules ---------- */
-  async function listSchedules() {
+  // fresh (1.0.6): before a save, or for a list that someone opens: what has changed is asked anew. It is kept for three seconds otherwise, and a save in that time
+  // didn't see what others had just saved, and wrote over it
+  async function listSchedules(fresh) {
+    if (fresh) askAnew();
     const list = await listDir('schedules');
     return [...list].filter(([n]) => /\.json$/i.test(n)).map(([name, e]) => ({ name, mtime: e.mtime, id: e.id })).sort((a, b) => b.mtime - a.mtime);
   }
   // 17.7.6: a file in Drive that isn't readable JSON (damaged, or something else saved under that name): a plain message
   function parseFile(bytes, name) {
     try { return JSON.parse(CMZip.decodeText(bytes)); }
-    catch (e) { throw new Error(`“${name.replace(/\.json$/i, '')}” in ${place()} is damaged and can't be read (it isn't a file this app saved)`); }
+    catch (e) { throw Object.assign(new Error(`“${name.replace(/\.json$/i, '')}” in ${place()} is damaged and can't be read (it isn't a file this app saved)`), { damaged: true }); }
   }
   async function readSchedule(name) {
     if (!index.schedules.has(name)) await listDir('schedules');
@@ -753,9 +759,9 @@
     if (!e) throw new Error('Schedule not found');
     return parseFile(await fetchBytes('schedules', name, e), name);
   }
-  async function writeSchedule(name, data) {
+  async function writeSchedule(name, data, from) {
     if (!index.schedules.size) await listDir('schedules');
-    return upload('schedules', name, JSON.stringify(data, null, 1), 'application/json');   // { id, mtime, size }
+    return upload('schedules', name, JSON.stringify(data, null, 1), 'application/json', from);   // { id, mtime, size }
   }
   async function deleteSchedule(name) { await trash('schedules', name); }
   // Renames in place (same file, same id), so other devices that have it open can follow it.
@@ -911,7 +917,7 @@
   async function deleteBackground(name) { await trash('backgrounds', name); }
 
   /* ---------- Shared settings ---------- */
-  async function settingsMtime() { const e = (await listDir('root')).get('settings.json'); return e ? e.mtime : 0; }
+  async function settingsMtime(fresh) { if (fresh) askAnew(); const e = (await listDir('root')).get('settings.json'); return e ? e.mtime : 0; }
   async function readSettings() {
     if (!index.root.size) await listDir('root');
     const e = index.root.get('settings.json');
@@ -920,7 +926,8 @@
   }
   async function writeSettings(obj) {
     if (!index.root.size) await listDir('root');
-    return (await upload('root', 'settings.json', JSON.stringify(obj, null, 1), 'application/json')).mtime;
+    const e = index.root.get('settings.json');   // (1.0.6: on Cloudflare not over a version this device hasn't seen)
+    return (await upload('root', 'settings.json', JSON.stringify(obj, null, 1), 'application/json', e ? e.id : '')).mtime;
   }
 
   // Upload a file as it is (used to copy the old library folder into Google Drive).
@@ -1113,7 +1120,7 @@
     setLocalOnly, fillLocal, get localOnly() { return localOnly; },
     setOffline, check, isEmpty, get offline() { return offline; },
     // 1.5.0: the library on Cloudflare
-    CloudError, setCloud, get cloud() { return cloud ? { site: cloud.site, signedIn: !!cloud.token } : null }, siteUrl, cloudHello, cloudJoin,
+    CloudError, setCloud, askAnew, get cloud() { return cloud ? { site: cloud.site, signedIn: !!cloud.token } : null }, siteUrl, cloudHello, cloudJoin,
     cloudDevices, cloudRemoveDevice, cloudMode, cloudPassword, cloudLogout, copyToCloud,
     backupInfo, backupNow, restoreBackup, restoreFromFiles,   // 1.2.0: the weekly backup
     get rootName() { return ids ? rootName : ''; }   // 1.0.0: the library folder's name in Google Drive, once found

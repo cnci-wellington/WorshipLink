@@ -52,7 +52,7 @@
     folder: null,               // { status: 'connected'|'reconnect', name }
     songCache: null, bibleCache: null, folderSig: '', settingsMtime: 0, folderBusy: false,
     scheduleName: '',           // the open schedule's name in Google Drive (Schedules/<name>.json); '' = not saved there yet
-    schedMeta: { id: '', mtime: 0, rev: '', history: [], base: null, prevRev: '', prevBase: null },   // its Drive file and versions (see blankMeta)
+    schedMeta: { id: '', mtime: 0, rev: '', history: [], base: null, mine: false, past: [] },   // its Drive file and versions (see blankMeta)
     schedDirty: false, schedSaving: false, schedPolling: false, schedSeq: 0, schedTimer: 0, schedError: '',
     schedEpoch: 0,              // +1 whenever another schedule is opened here: a save or check still running for the old one stops
     schedTarget: null,          // uid of the section that new items are added to
@@ -1726,8 +1726,9 @@
   function showScreenPicker(d) { openPop('Choose the screen for the Main Screen:'); pop.d = d; pop.ask = false; pop.err = ''; renderPop(true); }
 
   function openLocal() {
-    const box = $('#localOut');
-    box.hidden = false;
+    const box = $('#localOut'), at = document.activeElement;
+    if (at && at !== document.body && at.blur) at.blur();   // (1.0.6: see handleKey)
+    box.hidden = false; box.at = Date.now();
     if (!localDisplay) { localDisplay = new CMOutput.Display($('#localDisplay'), { animate: true }); localDisplay.onSoundBlocked = soundBlocked; }
     localDisplay.setShape(localShape());   // 1.4.2: as the Main Screen's
     localDisplay.videoMuted = S.videoMuted;
@@ -1742,13 +1743,15 @@
     if (!S.mirror) frMark('screens');   // 1.5.0 (second round)
     keepAwake(true);   // 1.3.0: a phone showing the slides (mirrored to the TV, a second phone as the remote) must not go to sleep
   }
+  function leaveFullscreen() {
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) return;
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    try { const p = exit.call(document); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ }
+  }
   function closeLocal() {
     $('#localOut').hidden = true;
     $('#localExit').hidden = true;
-    if (document.fullscreenElement || document.webkitFullscreenElement) {
-      const exit = document.exitFullscreen || document.webkitExitFullscreen;
-      try { const p = exit.call(document); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ }
-    }
+    leaveFullscreen();
     if (S.mirror) endMirror();
     else keepAwake(CMRemoteHost.tvCount > 0);
   }
@@ -2644,7 +2647,7 @@
     $('#setLogoNote').textContent = src ? '' : 'No logo picked yet: the top left shows WorshipLink, and the Logo button shows the church name. Pick the church’s logo once here; every device gets it.';
   }
   function fillSettings() {
-    const s = S.settings;
+    const s = S.settings, at = document.activeElement, typed = at && at.type === 'number' ? at.value : null;
     $('#setShortcuts').checked = SHORTCUTS.on;   // 1.0.0 (seventh round)
     fillLogo();
     $('#setChurch').value = churchLabel(s);
@@ -2655,6 +2658,7 @@
     $('#setFooter').checked = s.showFooter; $('#setCredits').checked = !!s.songCredits; $('#setLines').value = s.linesPerSlide; $('#setChars').value = s.charsPerSlide;
     $('#setVerseNums').checked = s.verseNumbers;
     $('#setTiName').value = s.tithesName || ''; $('#setTiNumber').value = s.tithesNumber || ''; $('#setTiCode').value = s.tithesCode || ''; $('#setTiRef').value = s.tithesRef || '';
+    if (typed !== null) at.value = typed;   // 1.0.6: "1" of "120", just typed, became the smallest allowed when settings from another device came in
     renderSlots();
   }
   function applySettings() {
@@ -2674,15 +2678,50 @@
     }
     renderPreview(); renderLive(); updateOutputs();
   }
-  const saveSettings = debounce(async () => {
+  // 1.0.6: the shared settings are one file for the whole church. What the library has, as far as this device knows (read, or
+  // written here), is kept in S.settingsBase, so that it knows what was changed here since: only that wins over what another
+  // device has changed meanwhile. (Up to 1.0.5 a device wrote all of them as it knew them.)
+  const sharedOf = s => JSON.parse(JSON.stringify(Object.fromEntries(SHARED.map(k => [k, s[k]]))));
+  function settingsKnown(mtime, s) { S.settingsMtime = mtime; S.settingsBase = s ? sharedOf(s) : null; }
+  const changedHere = () => { const b = S.settingsUnsaved && S.settingsBase; return b ? SHARED.filter(k => JSON.stringify(S.settings[k]) !== JSON.stringify(b[k])) : []; };
+  // The two lists of the Bible table (translations not in use, their languages) are put together entry by entry
+  function bothLists(was, mine, theirs) {
+    const map = x => Array.isArray(x) ? Object.fromEntries(x.map(i => [i, true])) : x && typeof x === 'object' ? x : null, a = map(was), b = map(mine), c = map(theirs);
+    if (!a || !b || !c) return mine;
+    const out = { ...c };
+    for (const i of Object.keys({ ...a, ...b })) if (a[i] !== b[i]) { if (i in b) out[i] = b[i]; else delete out[i]; }
+    return Array.isArray(mine) ? Object.keys(out) : out;
+  }
+  // Takes the library's settings, except for what was changed here and isn't in the library yet
+  function takeSettings(mtime, theirs) {
+    const mine = new Set(changedHere());
+    for (const k of mine) if (k in theirs) S.settings[k] = bothLists(S.settingsBase[k], S.settings[k], theirs[k]);
+    const take = SHARED.filter(k => k in theirs && !mine.has(k) && JSON.stringify(theirs[k]) !== JSON.stringify(S.settings[k]));
+    settingsKnown(mtime, { ...S.settings, ...theirs });
+    take.forEach(k => { S.settings[k] = theirs[k]; });
+    const pend = bgPendingGet();   // 1.4.2: chosen here while read-only: it stays, and is written to the library (flushBgPending)
+    if (pend) S.settings.bgName = pend.name;
+    if (take.length || pend) { CMStore.setKV('settings', { ...S.settings, bgVideo: '' }); applySettings(); fillSettings(); renderBibleSelect(); }
+  }
+  const settingsWrite = debounce(async () => {
     CMStore.setKV('settings', { ...S.settings, bgVideo: '' });   // the moving background's address only lives while the page is open
-    if (editable()) {
-      const shared = {};
-      if (!S.settingsLoaded) return;
-      SHARED.forEach(k => { shared[k] = S.settings[k]; });
-      try { S.settingsMtime = await LIB().writeSettings(shared); } catch (e) { toast(`Could not save the slide style ${libTo()}: ` + e.message, 'warn'); }
+    S.settingsAgain = !!S.settingsUnsaved && !editable();   // (the connection went just now: once more when it is back, readLibrary)
+    if (!editable() || !S.settingsLoaded) return;
+    try {
+      for (let turn = 0; ; turn++) {
+        const m = await LIB().settingsMtime(true);   // changed elsewhere since this device looked (or slept)?
+        if (m && m !== S.settingsMtime && S.settingsBase) { const theirs = await LIB().readSettings(); if (theirs) takeSettings(m, theirs); }
+        const shared = sharedOf(S.settings);
+        try { settingsKnown(await LIB().writeSettings(shared), shared); break; }
+        catch (e) { if (!e.changed || turn > 5) throw e; }   // (another device saved in this very moment)
+      }
+      if (!changedHere().length) S.settingsUnsaved = false;   // (what was changed during the save has a turn of its own)
+    } catch (e) {
+      S.settingsAgain = !!e && (e.name === 'OfflineError' || e.name === 'AuthError');
+      toast(`Could not save the slide style ${libTo()}: ` + e.message, 'warn');
     }
   }, 600);
+  const saveSettings = () => { if (editable()) S.settingsUnsaved = true; settingsWrite(); };
   const saveUI = debounce(() => CMStore.setKV('ui', { bibleId: S.bibleId, bibleId2: S.bibleId2, nav: S.nav, tab: S.tab }), 300);
 
   function bindSettings() {
@@ -3048,10 +3087,12 @@
             USAGE.merged.add(m);
           } catch (e) { if (e && (e.name === 'AuthError' || e.name === 'OfflineError')) { usageSaveSoon(120000); return; } USAGE.merged.add(m); }
         }
+        // (1.0.6: the mark goes before the file is written: a song shown during that second marks the month again. It was
+        // cleared afterwards, and that song came into the library only with the month's next one, or never)
+        USAGE.dirty.delete(m);
         try { await LIB().writeReport(usageFile(m), { app: 'worshiplink-usage', version: 1, month: m, device: USAGE.device, updated: Date.now(), days: rec.days }); }
-        catch (e) { usageSaveSoon(120000); return; }   // offline or signed out: again in two minutes
-      }
-      USAGE.dirty.delete(m);
+        catch (e) { USAGE.dirty.add(m); usageSaveSoon(120000); return; }   // offline or signed out: again in two minutes
+      } else USAGE.dirty.delete(m);
     }
     try { await CMStore.setKV('usage:dirty', [...USAGE.dirty]); } catch (e) { /* ignore */ }
   }
@@ -3121,7 +3162,9 @@
     const now = new Date(), y = now.getFullYear();
     if (p === 'year') return [`${y}-01-01`, isoDay(now)];
     if (p === 'last') return [`${y - 1}-01-01`, `${y - 1}-12-31`];
-    const f = new Date(now); f.setMonth(f.getMonth() - 6);
+    // 1.0.6: the same day six months ago, or that month's last day (on 31 August it was 3 March: there is no 31 February)
+    const f = new Date(y, now.getMonth() - 6, 1);
+    f.setDate(Math.min(now.getDate(), new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate()));
     return [isoDay(f), isoDay(now)];
   }
   async function openReport() {
@@ -3306,17 +3349,35 @@
   const cleanName = n => String(n || '').replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 80);
   const copyItems = items => JSON.parse(JSON.stringify(items || []));
   /* Version bookkeeping for merging. Every save gets a new rev; the file lists the revs it grew from (history).
-     base: the items of the version this device has (rev); prevRev/prevBase: the version its own last save grew from.
-     If another device saved without having seen this device's last save (both saved at the same moment), its file
-     does not list our rev but does list prevRev — the two saves are then merged from prevBase, so neither is lost. */
-  const blankMeta = base => ({ id: '', mtime: 0, rev: '', history: [], base: base || null, prevRev: '', prevBase: null });
-  const metaFrom = (entry, data, items) => ({ id: entry.id || '', mtime: entry.mtime || 0, rev: (data && data.rev) || '', history: (data && Array.isArray(data.history)) ? data.history.slice(0, 40) : [], base: copyItems(items), prevRev: '', prevBase: null });
-  function mergeBaseFor(remote) {
-    const h = Array.isArray(remote && remote.history) ? remote.history : [], m = S.schedMeta;
-    if (m.rev && h.includes(m.rev)) return m.base || [];
-    if (m.prevRev && h.includes(m.prevRev)) return m.prevBase || [];
-    return m.base || [];
+     base: the items of the version this device has (rev); mine: this device saved it; past: the versions it had before that
+     one, the newest first ({ rev, base, mine }).
+     If another device saved without having seen what this device saved (both at the same moment), its file lists none of
+     those revs, but does list one from before: the two are then merged from that version, so neither is lost.
+     1.0.6: several versions back (it was one: of two or three quick changes that another device had written over, only the
+     last one came back, or none), and the file then lists the revs it was merged with, too. */
+  const blankMeta = base => ({ id: '', mtime: 0, rev: '', history: [], base: base || null, mine: false, past: [] });
+  const lineOf = m => [{ rev: m.rev, base: m.base || [], mine: !!m.mine }, ...(m.past || [])].filter(p => p.rev).slice(0, 7);
+  // m: what this device had before (the same schedule); lost: the revs that were merged into it (see apart)
+  function metaFrom(entry, data, items, m, lost) {
+    const h = (data && Array.isArray(data.history)) ? data.history : [];
+    return { id: entry.id || '', mtime: entry.mtime || 0, rev: (data && data.rev) || '', history: (lost && h.length ? [h[0], ...lost, ...h.slice(1)] : h).slice(0, 40), base: copyItems(items), mine: false, past: m ? lineOf(m) : [] };
   }
+  const revTime = rev => parseInt(String(rev || '').slice(1, -5), 36) || 0;   // (uid: when it was made)
+  /* The file lacks what this device has, though both grew from the same version: { base: that version's items, lost: the revs it
+     lacks, mine: one of them was saved here }. null: it has everything, there is nothing in common, or it is older on
+     purpose (a backup was restored: then the other side of the fork wasn't made in the same minutes). */
+  function apart(data) {
+    const h = [data && data.rev, ...((data && Array.isArray(data.history)) ? data.history : [])].filter((x, i, a) => x && a.indexOf(x) === i);
+    const line = lineOf(S.schedMeta), i = line.findIndex(p => h.includes(p.rev));
+    if (i < 1 || wentBack(data)) return null;
+    const lost = line.slice(0, i), theirs = revTime(h[h.indexOf(line[i].rev) - 1]), own = lost.filter(p => p.mine).pop();
+    if (own && theirs && Math.abs(theirs - revTime(own.rev)) > 180000) return null;
+    return { base: line[i].base, lost: lost.map(p => p.rev), mine: !!own };
+  }
+  // 1.0.6: the file is back at a version that this device's own one grew from: a backup was restored. What was changed after
+  // it is meant to be gone; it isn't another change of the same moment. (The computer that had made the last change put it
+  // back at once: the open schedule was the one thing a restore didn't restore.)
+  const wentBack = data => !!(data && data.rev && data.rev !== S.schedMeta.rev && (S.schedMeta.history || []).includes(data.rev));
   // Items of an older schedule file may have no id: give them one every device works out the same way.
   // 1.4.3: an item that can't be anything is left out — a Bible passage without its translation, book and chapter, a song
   // without an id or a title (before, one such item, from a damaged schedule file or a phone, stopped the schedule from
@@ -3407,13 +3468,29 @@
     return name;
   }
   // Remembers which schedules this device has seen; returns the names of new ones made on other devices.
+  // 1.0.6: on Cloudflare a file gets a new id with every save, so there a schedule is known by its name (each save on
+  // another device was announced as a new schedule)
+  const schedKey = x => (S.cloud ? 'name:' + x.name.toLowerCase() : x.id);
   function noteSchedules(list) {
     S.schedList = list;   // 17.7.3: the last list seen, so New can open at once
     const first = !S.schedKnown;
     if (first) S.schedKnown = new Set();
-    const fresh = list.filter(x => x.id && !S.schedKnown.has(x.id) && x.id !== S.schedMeta.id).map(x => schedTitle(x.name));
-    list.forEach(x => x.id && S.schedKnown.add(x.id));
+    const fresh = list.filter(x => x.id && !S.schedKnown.has(schedKey(x)) && x.id !== S.schedMeta.id).map(x => schedTitle(x.name));
+    list.forEach(x => x.id && S.schedKnown.add(schedKey(x)));
     return first ? [] : fresh;
+  }
+  /* 1.0.6: on Cloudflare a renamed schedule is a new file, so when it was renamed on another device, the open one is
+     found neither by its id nor by its name (it was taken for deleted, and saved a second time). It is the file saved
+     after this device's version that grew from it: its history names that version. */
+  async function renamedSchedule(list) {
+    const { rev, mtime } = S.schedMeta;
+    if (!S.cloud || !rev || !S.scheduleName) return null;
+    for (const x of list.filter(x => x.mtime > (mtime || 0)).slice(0, 12)) {   // (the newest first)
+      let d = null;
+      try { d = await LIB().readSchedule(x.name); } catch (e) { if (!e.damaged) throw e; }
+      if (d && (d.rev === rev || (Array.isArray(d.history) && d.history.includes(rev)))) return x;
+    }
+    return null;
   }
   function cacheSchedule(file, entry, data) {
     S.schedCache = { ...(S.schedCache || {}), [file]: { id: entry.id || '', mtime: entry.mtime, data } };
@@ -3427,44 +3504,58 @@
     if (!editable()) { renderSchedHead(); return; }   // saved when this device is online and signed in again
     S.schedSaving = true; renderSchedHead();
     const seq = S.schedSeq, epoch = S.schedEpoch;
+    let again = 400;
     try {
-      const list = await LIB().listSchedules();
+      const list = await LIB().listSchedules(true);
       if (epoch !== S.schedEpoch) return;
       noteSchedules(list);
-      let cur = findOpenSchedule(list);
+      let cur = findOpenSchedule(list) || await renamedSchedule(list);
+      if (epoch !== S.schedEpoch) return;
       if (!S.scheduleName) {   // first change of a schedule that isn't in Google Drive yet: it gets the date as its name
         S.scheduleName = uniqueScheduleName(`${localDate()} Service`, list);
-        S.schedMeta = blankMeta([]); cur = null;
+        S.schedMeta = { ...blankMeta([]), made: true }; cur = null;
         toast(`Schedule saved ${libTo()} as “${S.scheduleName}”. Click the name above the schedule to rename it.`, '', 'schedname', 8000);
+      } else if (cur && S.schedMeta.made) {
+        // 1.0.6: a new schedule that isn't in the library yet, and there is one of that name: another device made it in the same
+        // minute (it was written over). Or it is this one: saved, but the answer got lost on the way.
+        const rd = await LIB().readSchedule(cur.name);
+        if (epoch !== S.schedEpoch) return;
+        if (S.schedMeta.tried && [rd.rev, ...(Array.isArray(rd.history) ? rd.history : [])].includes(S.schedMeta.tried)) S.schedMeta = metaFrom(cur, rd, normalizeItems(rd.items));
+        else {
+          const was = S.scheduleName;
+          S.scheduleName = uniqueScheduleName(was, list); cur = null;
+          toast(`“${was}” was made on another device at the same time, so this one is called “${S.scheduleName}”.`, 'warn', 'schedname', 9000);
+        }
       } else if (cur && cur.name !== schedFile(S.scheduleName)) S.scheduleName = schedTitle(cur.name);   // renamed on another device
-      let parent = null;   // the version in Google Drive this save grows from, if another device changed it meanwhile
-      if (cur && S.schedMeta.mtime && cur.mtime !== S.schedMeta.mtime) {
+      if (cur && S.schedMeta.mtime && cur.mtime !== S.schedMeta.mtime) {   // another device changed it meanwhile
         const rd = await LIB().readSchedule(cur.name), remote = normalizeItems(rd.items);
         if (epoch !== S.schedEpoch) return;
-        const before = JSON.stringify(S.schedule);
-        setScheduleItems(mergeScheduleItems(mergeBaseFor(rd), S.schedule, remote));
+        const before = JSON.stringify(S.schedule), a = apart(rd);
+        setScheduleItems(mergeScheduleItems(a ? a.base : S.schedMeta.base || [], S.schedule, remote));
         if (JSON.stringify(S.schedule) !== before) toast('This schedule was changed on another device at the same time — both sets of changes are kept.', '', 'schedmerge', 7000);
-        parent = { rev: rd.rev || '', history: Array.isArray(rd.history) ? rd.history : [], items: remote };
+        S.schedMeta = metaFrom(cur, rd, remote, S.schedMeta, a && a.lost);   // this device has that version now, with its own changes on top
       }
-      const items = copyItems(S.schedule), rev = uid('r');
-      const history = [rev, ...(parent ? (parent.history.length ? parent.history : [parent.rev].filter(Boolean)) : S.schedMeta.history || [])].slice(0, 40);
+      const items = copyItems(S.schedule), rev = uid('r'), m = S.schedMeta;
+      const history = [rev, ...(m.history && m.history.length ? m.history : [m.rev].filter(Boolean))].slice(0, 40);
       const data = scheduleData(items, rev, history);
-      const e = await LIB().writeSchedule(schedFile(S.scheduleName), data);
+      if (m.made) { m.tried = rev; persistSchedule(); }
+      const e = await LIB().writeSchedule(schedFile(S.scheduleName), data, cur ? cur.id : '');
       if (epoch !== S.schedEpoch) return;
-      S.schedMeta = { id: e.id, mtime: e.mtime, rev, history, base: items,
-        prevRev: parent ? parent.rev : S.schedMeta.rev, prevBase: parent ? parent.items : S.schedMeta.base };
+      S.schedMeta = { id: e.id, mtime: e.mtime, rev, history, base: items, mine: true, past: lineOf(m) };
       cacheSchedule(schedFile(S.scheduleName), e, data);
-      if (S.schedKnown) S.schedKnown.add(e.id);
+      if (S.schedKnown) S.schedKnown.add(schedKey({ id: e.id, name: schedFile(S.scheduleName) }));
       S.schedDirty = S.schedSeq !== seq;   // changed again while saving: save once more
       S.schedError = '';
     } catch (err) {
+      // 1.0.6: another device saved between this one's look and its save (Cloudflare refuses then): once more, on top of that
+      if (err.changed) { S.schedError = ''; again = 60 + Math.random() * 240; return; }
       S.schedError = err.message || 'error';
       if (err.name === 'AuthError') signInLost();
       if (err.name !== 'OfflineError' && err.name !== 'AuthError') toast(`Could not save the schedule ${libTo()}: ` + err.message.replace(/^(Google Drive|Cloudflare): /, ''), 'warn', 'schedsave', err.full ? 15000 : 7000);
     } finally {
       S.schedSaving = false;
       persistSchedule(); renderSchedHead();
-      if (S.schedDirty && !S.schedError) S.schedTimer = setTimeout(flushSchedule, 400);
+      if (S.schedDirty && !S.schedError) S.schedTimer = setTimeout(flushSchedule, again);
     }
   }
 
@@ -3477,30 +3568,32 @@
     if (!force && document.hidden) return;
     if (S.schedDirty) { flushSchedule(); return; }
     S.schedPolling = true; S.schedPollAt = Date.now();
-    const epoch = S.schedEpoch;
+    const epoch = S.schedEpoch, had = S.schedMeta.mtime;
+    // changed, saved or replaced here since this check began: what it read is older than that (the next check does it)
+    const late = () => S.schedDirty || S.schedSaving || epoch !== S.schedEpoch || S.schedMeta.mtime !== had;
     try {
       const list = await LIB().listSchedules();
       const fresh = noteSchedules(list);
-      if (S.schedDirty || S.schedSaving || epoch !== S.schedEpoch) return;
+      if (late()) return;
       if (S.scheduleName || S.schedMeta.id) {
-        const cur = findOpenSchedule(list);
+        const cur = findOpenSchedule(list) || await renamedSchedule(list);
+        if (late()) return;
         if (!cur) {
           if (S.schedMeta.id) {
-            const was = S.scheduleName;
+            const was = S.scheduleName, restored = Date.now() - (S.restoredAt || 0) < 60000;
             detachSchedule();
-            toast(`“${was}” was deleted from ${libWord()} on another device. It is still shown here; change it to save it again, or use New or Open.`, 'warn', 'scheddel', 10000);
+            toast(`“${was}” ${restored ? `isn’t in the backup, so it is no longer ${libIn()}` : `was deleted from ${libWord()} on another device`}. It is still shown here; change it to save it again, or use New or Open.`, 'warn', 'scheddel', 10000);
           }
         } else {
           if (cur.name !== schedFile(S.scheduleName)) { S.scheduleName = schedTitle(cur.name); persistSchedule(); renderSchedHead(); }
           if (cur.mtime !== S.schedMeta.mtime) {
             const data = await LIB().readSchedule(cur.name);
-            if (S.schedDirty || S.schedSaving || epoch !== S.schedEpoch) return;   // changed here meanwhile: saving merges the two
-            const items = normalizeItems(data.items), m = S.schedMeta;
-            const h = Array.isArray(data.history) ? data.history : [];
-            // Saved on another device at the same moment as this device's last save, without seeing it: merge.
-            const sibling = !!(m.rev && !h.includes(m.rev) && m.prevRev && h.includes(m.prevRev));
-            const merged = sibling ? mergeScheduleItems(m.prevBase || [], S.schedule, items) : items;
-            S.schedMeta = metaFrom(cur, data, items);
+            if (late()) return;   // changed here meanwhile: saving merges the two
+            const items = normalizeItems(data.items);
+            // Saved on another device at the same moment as this device's last saves, without seeing them: merge.
+            const a = apart(data), sibling = !!(a && a.mine);
+            const merged = sibling ? mergeScheduleItems(a.base, S.schedule, items) : items;
+            S.schedMeta = metaFrom(cur, data, items, S.schedMeta, sibling ? a.lost : null);
             cacheSchedule(cur.name, cur, data);
             if (JSON.stringify(merged) !== JSON.stringify(S.schedule)) { setScheduleItems(merged); S.schedNote = Date.now(); }
             if (sibling && JSON.stringify(merged) !== JSON.stringify(items)) {
@@ -3516,7 +3609,8 @@
         await openScheduleEntry(list[0]);
         return;
       }
-      if (fresh.length && (S.scheduleName || S.schedule.length)) toast(`New schedule ${libIn()}: “${fresh[0]}”. Use Open to switch to it.`, '', 'schednew', 9000);
+      const made = fresh.find(n => n !== S.scheduleName);   // (1.0.6: the open one under its new name isn't a new one)
+      if (made && (S.scheduleName || S.schedule.length)) toast(`New schedule ${libIn()}: “${made}”. Use Open to switch to it.`, '', 'schednew', 9000);
     } catch (e) { if (e.name === 'AuthError') signInLost(); /* else offline: tried again later */ }
     finally { S.schedPolling = false; }
   }
@@ -3574,7 +3668,7 @@
     if (!name || name === S.scheduleName) return;
     try {
       await settleSchedule();
-      const list = await LIB().listSchedules();
+      const list = await LIB().listSchedules(true);
       const cur = findOpenSchedule(list);
       if (list.some(x => x.name.toLowerCase() === schedFile(name).toLowerCase() && (!cur || x.id !== cur.id))) { toast(`There is already a schedule called “${name}”.`, 'warn'); return; }
       if (cur) {
@@ -3583,6 +3677,7 @@
         if (S.schedMeta.mtime === cur.mtime) S.schedMeta.mtime = mtime;   // this device is up to date: still is
         S.schedMeta.id = cur.id;
         S.scheduleName = name;
+        if (S.schedKnown) S.schedKnown.add(schedKey({ id: cur.id, name: schedFile(name) }));
         persistSchedule();
       } else { S.scheduleName = name; scheduleEdited(); }   // not in Google Drive yet: saved under this name
       renderSchedHead();
@@ -3605,7 +3700,7 @@
     renderTemplateList();
     $('#newSchedDialog').showModal();
     $('#nsName').focus(); $('#nsName').select();
-    NS.fresh = LIB().listSchedules().then(list => {
+    NS.fresh = LIB().listSchedules(true).then(list => {
       NS.list = list;
       if (S.newSched === NS && !NS.named) $('#nsName').value = uniqueScheduleName(`${localDate()} ${NS.pick ? schedTitle(NS.pick) : 'Service'}`, list);
       return true;
@@ -3658,7 +3753,7 @@
     $('#newSchedDialog').close();
     S.newSched = null;
     if (!(await NS.fresh)) {   // the list from Google Drive did not come: try once more before naming the file
-      try { NS.list = await LIB().listSchedules(); } catch (e) { toast(`Could not read the schedules ${libIn()}: ` + e.message, 'warn'); return; }
+      try { NS.list = await LIB().listSchedules(true); } catch (e) { toast(`Could not read the schedules ${libIn()}: ` + e.message, 'warn'); return; }
     }
     await settleSchedule();   // the schedule open now is saved first
     const name = uniqueScheduleName(wanted, NS.list);
@@ -3666,7 +3761,7 @@
     S.schedTarget = null; S.schedEpoch++;
     setScheduleItems(items);
     setPreview(null);
-    S.scheduleName = name; S.schedMeta = blankMeta([]);
+    S.scheduleName = name; S.schedMeta = { ...blankMeta([]), made: true };
     S.schedAutoOpened = true;
     scheduleEdited();
     await flushSchedule();   // the file is made at once, so the other devices see the new schedule
@@ -3716,7 +3811,7 @@
 
   // Saved schedules: from Google Drive when online, otherwise the copies kept on this device.
   async function scheduleList() {
-    if (inFolder() && !S.folder.offline) { try { return await LIB().listSchedules(); } catch (e) { /* use the saved copies */ } }
+    if (inFolder() && !S.folder.offline) { try { return await LIB().listSchedules(true); } catch (e) { /* use the saved copies */ } }
     return Object.entries(S.schedCache || {}).map(([name, v]) => ({ name, mtime: v.mtime, id: v.id || '' })).sort((a, b) => b.mtime - a.mtime);
   }
   async function scheduleRead(name) {
@@ -4116,12 +4211,12 @@
       if (inFolder()) {
         await settleSchedule();
         let list = [];
-        try { list = await LIB().listSchedules(); } catch (e) { list = S.schedList || []; }
+        try { list = await LIB().listSchedules(true); } catch (e) { list = S.schedList || []; }
         name = uniqueScheduleName(R.name, list);
         S.schedTarget = null; S.schedEpoch++;
         setScheduleItems(items);
         setPreview(null);
-        S.scheduleName = name; S.schedMeta = blankMeta([]);
+        S.scheduleName = name; S.schedMeta = { ...blankMeta([]), made: true };
         S.schedAutoOpened = true;
         scheduleEdited();
         await flushSchedule();
@@ -4468,6 +4563,7 @@
     if (JSON.stringify(data).length > 45e6) { toast('These pictures are too large together. Split the slides into two sets.', 'warn'); return; }
     const btn = $('#cSave'); btn.disabled = true;
     try {
+      if (LIB().askAnew) LIB().askAnew();
       const list = await LIB().listCustom();
       if (old) {
         const cur = list.find(x => x.name === old.file);
@@ -4817,8 +4913,12 @@
     } else toast(`${sectionTitle(want)}: put a song live or in Preview first`, '', 'seckey', 2500);
   }
   function handleKey(e) {
+    // 1.0.6: with Fullscreen here, what lies behind it isn't reached by the keyboard. Tab went there, and then the arrow keys
+    // and Esc belonged to a box that nobody could see
+    const full = !$('#localOut').hidden;
+    if (full && e.key === 'Tab') { e.preventDefault(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (inField(e.target)) return;
+    if (!full && inField(e.target)) return;
     const k = e.key, low = k.length === 1 ? k.toLowerCase() : k;
     if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(k)) { e.preventDefault(); liveStep(1); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); liveStep(-1); }
@@ -4905,7 +5005,8 @@
     $('#cdPause').onclick = cdPause;
     $('#cdReset').onclick = cdReset;
     $('#btnLocal').onclick = openLocal;
-    $('#localOut').addEventListener('dblclick', () => { if (!S.mirror) closeLocal(); });   // in mirror mode two quick taps are two "next"s
+    // (1.0.6: not the second click of a double-click on the button that opened it)
+    $('#localOut').addEventListener('dblclick', () => { if (!S.mirror && Date.now() - $('#localOut').at > 700) closeLocal(); });   // in mirror mode two quick taps are two "next"s
     // 1.3.0: phones don't send a double-click here (the full-screen view takes all touches), so two quick taps are counted
     // by hand; a single tap shows a ✕ for a few seconds, the plain way out
     { let lastTap = 0, lx = 0, ly = 0, hideX = 0;
@@ -4918,7 +5019,12 @@
       });
       $('#localExit').addEventListener('pointerup', e => { e.stopPropagation(); closeLocal(); });
     }
-    const fsChange = () => { if (!document.fullscreenElement && !document.webkitFullscreenElement && !$('#localOut').hidden) closeLocal(); };
+    // 1.0.6: closed again before the browser had made it full screen (Esc at once): the browser then did so for a view that was
+    // gone, and the page looked as always, but no click did anything until Esc
+    const fsChange = () => {
+      const on = document.fullscreenElement || document.webkitFullscreenElement, box = $('#localOut');
+      if (!on && !box.hidden) closeLocal(); else if (on === box && box.hidden) leaveFullscreen();
+    };
     document.addEventListener('fullscreenchange', fsChange);
     document.addEventListener('webkitfullscreenchange', fsChange);
     $('#mirrorStart').onclick = startMirror;
@@ -5464,6 +5570,7 @@
         return;
       }
       if (!canEdit()) return;
+      if (LIB() && LIB().askAnew) LIB().askAnew();
       if (inFolder() && existing && await LIB().songChangedOnDisk(existing) &&
         !confirm('This song was changed on another computer after you opened it. Save your version over it?')) return;
       let song = { ...(existing || {}), id: S.editingSongId || uid('s'), title, artist: $('#sArtist').value.trim(), key: $('#sKey').value.trim(), ccli: $('#sCcli').value.trim(), sections: parsed.sections };
@@ -5861,6 +5968,7 @@
       const r = which === 'drive' ? await CMDrive.restoreBackup(tell)
         : await CMDrive.restoreFromFiles(await deskBackup().list(), async (dir, name) => new Uint8Array(await deskBackup().read(dir, name)), tell);
       job.set({ detail: 'Loading the library again…' });
+      S.restoredAt = Date.now();
       await libraryReload(true);
       job.done(`From ${where}, made ${fmtDate(b.made)}: ${r.copied} ${r.copied === 1 ? 'file' : 'files'} put back, ${r.binned} removed.${r.binned && !offlineMode() && !S.cloud ? ' Files removed are in the Google Drive bin for 30 days.' : ''}`,
         { title: 'Restored the library' });
@@ -6538,8 +6646,11 @@
     for (const n of await CMStore.getKV('videoindex', [])) await forgetVideo(n);
     applyCustoms(true);
     S.schedTarget = null; S.schedKnown = null; S.schedAutoOpened = false; detachSchedule([]);
-    S.songCache = new Map(); S.bibleCache = new Map(); S.folderSig = ''; S.settingsMtime = 0;
+    S.songCache = new Map(); S.bibleCache = new Map(); S.folderSig = ''; settingsOther();
   }
+  // 1.0.6: another library: its settings aren't known yet. What is changed here before they have been read isn't written over them
+  // (a computer that had been in Offline mode, or with another church, put its own name, logo and tithes details there).
+  function settingsOther() { settingsKnown(0, null); S.settingsLoaded = S.settingsUnsaved = S.settingsAgain = false; }
 
   // Songs, Bibles and the shared settings from the library (Google Drive, or the folder on this computer).
   async function readLibrary(quiet) {
@@ -6573,12 +6684,11 @@
       const m = await LIB().settingsMtime();
       if (m && m !== S.settingsMtime) {
         const shared = await LIB().readSettings();
-        S.settingsMtime = m;
-        const pend = bgPendingGet();   // 1.4.2: chosen here while read-only: it stays, and is written to the library below
-        if (shared) { SHARED.forEach(k => { if (k in shared) S.settings[k] = shared[k]; }); if (pend) S.settings.bgName = pend.name; CMStore.setKV('settings', { ...S.settings, bgVideo: '' }); applySettings(); fillSettings(); renderBibleSelect(); }
+        if (shared) takeSettings(m, shared); else settingsKnown(m, null);
       }
       S.settingsLoaded = true;
       flushBgPending();
+      if (S.settingsAgain && editable()) saveSettings();
   }
 
   // Cloud → this device. Never the other way: changes are written to Google Drive straight away (online only).
@@ -6593,6 +6703,7 @@
   async function folderLoad(quiet) {
     if (!S.folder || S.folder.status !== 'connected' || S.folderBusy) return;
     S.folderBusy = true;
+    if (!quiet && LIB().askAnew) LIB().askAnew();   // 1.0.6: Sync now: what was asked a moment ago isn't good enough
     let synced = false, vids = null;
     if (!quiet || !S.syncedOnce) syncStart();   // 1.0.0: the status shows for the first sync and one asked for
     try {
@@ -6934,7 +7045,7 @@
     let problems = 0, broke = null;
     try {
       if (carry) {
-        try { S.settingsMtime = await LIB().writeSettings(carry.style); } catch (e) { toast('The slide style could not be copied: ' + e.message, 'warn'); problems++; }
+        try { settingsKnown(await LIB().writeSettings(carry.style), carry.style); } catch (e) { toast('The slide style could not be copied: ' + e.message, 'warn'); problems++; }
       }
       job.set({ detail: 'Reading the songs, Bibles and schedules…' });
       await folderLoad(true);
@@ -7820,13 +7931,17 @@
      hour for one network), the files' usual links are used. */
   const ghRepo = link => { const m = /^https?:\/\/(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#].*)?$/i.exec(link || ''); return m && !/^(orgs|settings|marketplace|topics|features)$/i.test(m[1]) ? { owner: m[1], repo: m[2] } : null; };
   const ghReleases = new Map();
-  function ghRelease(gh, tag) {
+  // One release, by its tag; or (1.0.6, no tag given) whichever of the last ones has one of these files
+  function ghRelease(gh, tag, names) {
     const key = `${gh.owner}/${gh.repo}@${tag}`.toLowerCase();
     if (ghReleases.has(key)) return ghReleases.get(key);
     const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 6000);
-    const ask = fetch(`https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/releases/tags/${encodeURIComponent(tag)}`, { signal: ctrl.signal, cache: 'no-store' })
-      .then(async res => (res.ok ? { found: true, assets: ((await res.json()).assets || []).map(a => ({ name: a.name, url: a.browser_download_url })) }
-        : res.status === 404 ? { found: false } : null))
+    const ask = fetch(`https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/releases${tag ? '/tags/' + encodeURIComponent(tag) : '?per_page=20'}`, { signal: ctrl.signal, cache: 'no-store' })
+      .then(async res => {
+        if (!res.ok) return res.status === 404 ? { found: false } : null;
+        const d = await res.json(), r = tag ? d : (Array.isArray(d) ? d : []).find(x => (x.assets || []).some(a => names.includes(a.name)));
+        return r ? { found: true, tag: r.tag_name || tag, assets: (r.assets || []).map(a => ({ name: a.name, url: a.browser_download_url })) } : { found: false };
+      })
       .catch(() => null)
       .then(r => { clearTimeout(timer); if (!r) ghReleases.delete(key); return r; });   // not known: asked again next time
     ghReleases.set(key, ask);
@@ -7847,6 +7962,12 @@
       if (rel && !rel.found && v) {
         const plain = await ghRelease(gh, v);
         if (plain && plain.found) { rel = plain; tag = v; } else if (!plain) unsure = true;
+        // 1.0.6: a release with this version's files whose tag is no number ("WorshipLink"): the website said the version
+        // wasn't on GitHub yet
+        else {
+          const any = await ghRelease(gh, '', Object.values(F));
+          if (any && any.found) { rel = any; tag = any.tag; } else if (!any) unsure = true;
+        }
       }
       const mine = comp.os === 'windows' ? F.windows : comp.os === 'linux' ? F.linux : comp.os === 'mac' && comp.chip ? F[comp.chip] : '';
       if (rel && !rel.found) {
@@ -7861,7 +7982,7 @@
         const mineUrl = mine && url(mine);
         label = mineUrl ? (comp.os === 'windows' ? 'Download for Windows' : comp.os === 'linux' ? 'Download for Linux' : comp.chip === 'apple' ? 'Download for Mac (Apple chip)' : 'Download for Mac (Intel)')
           : 'Open the download page';
-        deskTarget = mineUrl || (tag ? `${base}/tag/${tag}` : `${base}/latest`);
+        deskTarget = mineUrl || (tag ? `${base}/tag/${encodeURIComponent(tag)}` : `${base}/latest`);
         note = `From GitHub: <b>${esc(gh.owner + '/' + gh.repo)}</b>, ${tag ? 'release ' + esc(tag) : 'the newest release'}. `;
       }
     }
@@ -8390,7 +8511,9 @@
       if (schedMeta) {
         S.scheduleName = schedMeta.name || '';
         S.schedMeta = { ...blankMeta(), ...schedMeta };
-        delete S.schedMeta.name; delete S.schedMeta.dirty;
+        // (kept by a version before 1.0.6: one version back)
+        if (schedMeta.prevRev && !schedMeta.past) Object.assign(S.schedMeta, { mine: true, past: [{ rev: schedMeta.prevRev, base: schedMeta.prevBase || [], mine: false }] });
+        ['name', 'dirty', 'prevRev', 'prevBase'].forEach(k => delete S.schedMeta[k]);
         S.schedDirty = !!schedMeta.dirty;
       }
       S.customCache = customCache || {}; applyCustoms();

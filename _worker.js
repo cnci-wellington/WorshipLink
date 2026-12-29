@@ -18,7 +18,7 @@ const MAX_FILE = 20 * 1048576;   // 1.0.0: 20 MB as Windows counts it (it was 20
 const DEFAULT_PW = '1234';   // the largest file the library takes (videos): 20 MB
 const DIRS = ['root', 'songs', 'bibles', 'schedules', 'backgrounds', 'custom', 'videos', 'templates', 'reports'];
 const KEEP_BIN_MS = 30 * 86400e3;
-const VERSION = '1.0.5';
+const VERSION = '1.0.6';
 // 1.0.1: small files can be read together, at most this many in one request (GET /api/files?blobs=a,b,…). The answers to
 // list and revs say so ("bulk"), so a device only asks a website that can.
 const BULK = 40, BULK_PART = 262144;
@@ -184,6 +184,11 @@ async function api(req, env, url) {
     const dir = q('dir'), name = q('name');
     if (!validDir(dir) || !validName(name)) return fail(400, 'Bad file name');
     let blob = q('blob'), parts = +q('parts') || 1, size = +q('size') || 0;
+    // 1.0.6: from = the version this one was made from (its id; empty: there was none), sent with a schedule. When another
+    // device has saved it in the meantime, nothing is written and the device is told: it puts the two together, and saves again
+    // (whatever was there used to be replaced, also changes that the device had never seen)
+    const from = q('from'), live = from === null ? null : await db.prepare('SELECT blob, mtime FROM files WHERE dir = ? AND name = ? AND binned = 0').bind(dir, name).first();
+    const at = live && live.mtime >= now ? live.mtime + 1 : now;   // (other devices see a new version by its time)
     const stmts = [];
     if (!blob) {   // the bytes came with this request
       const data = new Uint8Array(await req.arrayBuffer());
@@ -196,11 +201,20 @@ async function api(req, env, url) {
       const c = await db.prepare('SELECT COUNT(*) AS n FROM parts WHERE blob = ?').bind(blob).first();
       if (c.n !== parts) return fail(409, 'Not every piece arrived: save again');
     }
-    stmts.push(db.prepare('UPDATE files SET binned = 1, binned_at = ? WHERE dir = ? AND name = ? AND binned = 0').bind(now, dir, name));
-    stmts.push(db.prepare('INSERT INTO files (dir, name, mtime, size, parts, blob, by_dev) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(dir, name, now, size, parts, blob, me.id));
+    if (from === null) {
+      stmts.push(db.prepare('UPDATE files SET binned = 1, binned_at = ? WHERE dir = ? AND name = ? AND binned = 0').bind(now, dir, name));
+      stmts.push(db.prepare('INSERT INTO files (dir, name, mtime, size, parts, blob, by_dev) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(dir, name, now, size, parts, blob, me.id));
+    } else {
+      stmts.push(db.prepare('UPDATE files SET binned = 1, binned_at = ? WHERE dir = ? AND name = ? AND binned = 0 AND blob = ?').bind(now, dir, name, from.split('.')[0]));
+      stmts.push(db.prepare('INSERT INTO files (dir, name, mtime, size, parts, blob, by_dev) SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM files WHERE dir = ? AND name = ? AND binned = 0)').bind(dir, name, at, size, parts, blob, me.id, dir, name));
+    }
     stmts.push(bump(db, dir));
-    await db.batch(stmts);
-    return json({ id: blob + '.' + parts, mtime: now, size });
+    const done = await db.batch(stmts);
+    if (from !== null && !done[done.length - 2].meta.changes) {
+      await db.prepare('DELETE FROM parts WHERE blob = ?').bind(blob).run();
+      return fail(409, 'Another device has saved this in the meantime', { changed: true });
+    }
+    return json({ id: blob + '.' + parts, mtime: at, size });
   }
   if (path === 'trash' && req.method === 'POST') {
     const b = await readBody(req);
