@@ -13,7 +13,7 @@
    1.4.1: in the desktop app, phones can also come the Wi-Fi way (its Wi-Fi QR code, shown first): they open the camera
    page straight from this computer (its own secure server, lan.js) and talk to it there, with no internet at all — no
    website, no connection service. Everything else is the same (PIN, take-over, settings, standby, camera links).
-   1.4.2: phones join with WorshipLink Connect (remote-host.js: one QR code for everything; its page passes the camera's
+   1.4.2: phones join with HymnShip Connect (remote-host.js: one QR code for everything; its page passes the camera's
    number on), so the Cameras window has no QR code of its own any more. The stream window can be watched elsewhere too:
    a camera link for "the stream" (cam=stream) follows the camera (or the green or black background) chosen for it.
    1.5.0: the cameras are part of Connect (its Cameras, under the parts: the Cameras window and its button under Stream
@@ -661,7 +661,7 @@
     const wifi = !!(LAN && lanInfo && lanInfo.camPort && wifiAddr());
     const html = wifi ? '● Ready for phones on the Wi-Fi (no internet needed)' + (site ? (status === 'ready' ? ' and over the internet' : status === 'error' || status === 'starting' ? ' · the internet link: ' + esc(statusMsg) : '') : '')
       : site ? (status === 'ready' ? '● Ready for phones' : status === 'error' ? '● ' + esc(statusMsg) : 'Starting…')
-      : LAN ? 'Starting the Wi-Fi link…' : 'Phone cameras over the internet need your WorshipLink website (Settings → Library).';
+      : LAN ? 'Starting the Wi-Fi link…' : 'Phone cameras over the internet need your HymnShip website (Settings → Library).';
     setHtml(st, html);
     st.className = 'hint cam-link-st ' + (wifi || (site && status === 'ready') ? 'ok' : status === 'error' ? 'bad' : '');
   }
@@ -700,7 +700,7 @@
     copyText(wifiCamUrl(n), 'camera link for OBS on another computer on this network', n);
   }
   function copyInternet(n) {
-    if (!CMOutput.hasSite()) { api.toast('The link for another computer comes from your WorshipLink website: add its address in Settings → Library.', 'warn', 'camlink', 9000); return; }
+    if (!CMOutput.hasSite()) { api.toast('The link for another computer comes from your HymnShip website: add its address in Settings → Library.', 'warn', 'camlink', 9000); return; }
     turnOn();
     copyText(camUrl(n), 'camera link', n);
   }
@@ -713,7 +713,7 @@
     const wu = wifiUp();
     m.innerHTML = `<button type="button" role="menuitem" data-m="local"><b>For OBS on this computer</b> <span class="g">· fastest, no internet, set up once</span><small>${esc(localUrl(n) || 'http://localhost:…/camlink')}</small></button>
       <button type="button" role="menuitem" data-m="wifi"${wu ? '' : ' disabled'}><b>For OBS on another computer, on this network</b> <span class="g">· Wi-Fi or cable, no internet</span><small>${wu ? esc(`http://${wifiAddr()}:${lanInfo.port}/camlink`) + '…' : 'This computer isn’t on a network'}</small></button>
-      <button type="button" role="menuitem" data-m="net"${site ? '' : ' disabled'}><b>For OBS on another computer, anywhere</b> <span class="m">· through the internet</span><small>${site ? esc(CMOutput.siteURL('camlink.html').split('#')[0]) + '…' : 'Needs your WorshipLink website (Settings → Library)'}</small></button>`;
+      <button type="button" role="menuitem" data-m="net"${site ? '' : ' disabled'}><b>For OBS on another computer, anywhere</b> <span class="m">· through the internet</span><small>${site ? esc(CMOutput.siteURL('camlink.html').split('#')[0]) + '…' : 'Needs your HymnShip website (Settings → Library)'}</small></button>`;
     $('#connectDialog').appendChild(m);
     const r = btn.getBoundingClientRect(), w = m.offsetWidth, hgt = m.offsetHeight;
     m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';

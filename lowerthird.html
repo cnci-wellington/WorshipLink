@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lower third — WorshipLink</title>
+<title>Lower third — HymnShip</title>
 <!-- The lyrics lower third on a see-through background, for OBS / vMix / Streamlabs as a "Browser" source (1920×1080).
      It connects to the presenter over the same link as the phone remote (#id=…&pin=…, copied from Connect → Stream →
      Lower third; before 1.5.0 from Stream → Lower third link) and follows the live slide; nothing has to be captured or keyed. ES2017, like output.js.
-     1.4.0: http://localhost:<port>/lowerthird — OBS on the computer running the WorshipLink desktop app: the page comes
+     1.4.0: http://localhost:<port>/lowerthird — OBS on the computer running the HymnShip desktop app: the page comes
      from the app's own server (lan.js marks it with window.CM_LAN) and talks to it straight, no internet and no PIN
      (only programs on that computer reach it there): set up once in OBS, it never changes. -->
 <style>
@@ -24,7 +24,7 @@
 </head>
 <body>
 <div id="lt"></div>
-<div id="msg">Connecting to WorshipLink…</div>
+<div id="msg">Connecting to HymnShip…</div>
 <script>
 (function () {
   'use strict';
@@ -41,7 +41,7 @@
   function say(t) { msg.textContent = joined ? '' : t; }
   function retry(ms) { clearTimeout(timer); timer = setTimeout(connect, ms); }
   function blank() { lt.render({ slide: null, mode: 'clear' }, theme, true); }
-  if (!LAN && (!hostId || !pin)) { say('This link is incomplete. Copy it again from Connect → Stream → Lower third in WorshipLink.'); return; }
+  if (!LAN && (!hostId || !pin)) { say('This link is incomplete. Copy it again from Connect → Stream → Lower third in HymnShip.'); return; }
   // 1.4.0: the link to the desktop app on this computer (a WebSocket), shaped like the internet one
   function lanConn() {
     var h = {}, ws = null;
@@ -70,7 +70,7 @@
       p.on('open', function () { if (p !== peer) return; sigTries = 0; if (!conn) open(); });
       p.on('error', function (err) {
         if (p !== peer) return;
-        if (err.type === 'peer-unavailable') { say('Waiting for WorshipLink — open it on the computer this link was copied from.'); failed(); return; }
+        if (err.type === 'peer-unavailable') { say('Waiting for HymnShip — open it on the computer this link was copied from.'); failed(); return; }
         if (p.destroyed) { say('Cannot reach the internet — retrying…'); failed(); }
         // anything else: only the link to the remote service dropped ('disconnected' reconnects it)
       });
@@ -115,7 +115,7 @@
         lt.render(st, theme, !!m.hidden);
       }
     });
-    c.on('close', function () { if (c !== conn) return; blank(); if (denied) return; say('WorshipLink closed — reconnecting…'); failed(); });   // never leave old words on the stream
+    c.on('close', function () { if (c !== conn) return; blank(); if (denied) return; say('HymnShip closed — reconnecting…'); failed(); });   // never leave old words on the stream
     c.on('error', function () { if (c !== conn) return; blank(); failed(); });
   }
   function failed() {

@@ -1,7 +1,7 @@
-Third-party components bundled with WorshipLink
-===============================================
+Third-party components bundled with HymnShip
+============================================
 
-WorshipLink's own code is not covered by this file. The components below are used under their own licences; their
+HymnShip's own code is not covered by this file. The components below are used under their own licences; their
 copyright notices and licence texts are reproduced here as those licences ask. The desktop apps carry this file too,
 and Electron's and Chromium's licences next to the program (LICENSE.electron.txt, LICENSES.chromium.html).
 
@@ -25,8 +25,8 @@ jsqr.js — jsQR 1.4.0 (https://github.com/cozmo/jsQR)
   Copyright 2017 Cosmo Wolfe. Licensed under the Apache License, Version 2.0 (full text below).
   Used by the phone remote to read the QR code shown on the control computer. Minified, otherwise unchanged.
 
-bibles/kjv.js — the King James Version text: public domain (in the United Kingdom the KJV is under Crown copyright,
-  administered by Cambridge University Press).
+bibles/kjv.js — the King James Version text: public domain in most countries. In the United Kingdom the rights belong to
+  the Crown and are administered by Cambridge University Press.
 
 --------------------------------------------------------------------------------
 MIT License (PeerJS, eventemitter3, peerjs-js-binarypack, sdp, QR Code Generator)

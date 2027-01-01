@@ -4,7 +4,7 @@
    1.4.2: screens showing the output (TV page, tv.html) connect the same way, as watchers: a phone or tablet that scanned
    the TV window's QR code (then mirrored to the TV), or a smart TV's browser at this computer's short address (desktop
    app, Wi-Fi). They get the theme, its pictures and the slide, as the 6-digit TV code and Chromecast did before.
-   1.4.2 (Connect): the TV and Phone remote windows became one, WorshipLink Connect: one QR code, link and PIN that opens
+   1.4.2 (Connect): the TV and Phone remote windows became one, HymnShip Connect: one QR code, link and PIN that opens
    connect.html, where a phone, tablet or TV chooses what it is for (Main Screen, Stage, Remote, the stream window, a
    phone camera); then each part with its own link, the devices connected and how fast they answer (the pings carry the
    time a ping took, rtt). The Stage screens get the Stage's own message, and the Tithes slide without the giving details. */
@@ -368,7 +368,7 @@
     return LAN.start(true).then(i => { if (i && !lanInfo) lanInfo = i; render(); return lanInfo; }, () => lanInfo);
   }
 
-  /* ---------- 1.4.2: WorshipLink Connect (the TV and Phone remote windows before) ----------
+  /* ---------- 1.4.2: HymnShip Connect (the TV and Phone remote windows before) ----------
      One QR code, link and PIN for every phone, tablet and TV: it opens connect.html, where the device chooses what it
      is for — Main Screen or Stage (a TV, a tablet on a music stand), Remote, the stream window, a phone camera. The
      desktop app's Wi-Fi code opens it from this computer's own secure server (lan.js, https), so a phone that becomes
@@ -392,7 +392,7 @@
   function connectHash() {
     const { id, pin } = ids(), c = camIds(), cams = phoneCams().map(x => x.n).join(',');
     const name = String((api && api.churchName()) || '').slice(0, 40);
-    return `#id=${id}&pin=${pin}&cid=${c.id}&cpin=${c.pin}` + (cams ? `&cams=${cams}` : '') + (name && name !== 'WorshipLink' ? `&n=${encodeURIComponent(name)}` : '');
+    return `#id=${id}&pin=${pin}&cid=${c.id}&cpin=${c.pin}` + (cams ? `&cams=${cams}` : '') + (name && name !== 'HymnShip' ? `&n=${encodeURIComponent(name)}` : '');
   }
   function connectUrl() {
     if (cxVia() === 'wifi') {
@@ -453,7 +453,7 @@
     if (via === 'wifi') {
       if (url) { cls = 'ok'; state = `● Ready on the Wi-Fi · no internet needed`; }
       else msg = lanStarting ? 'Starting the Wi-Fi link…' : 'This computer isn’t on a network (or the Wi-Fi link couldn’t start): connect it to the church Wi-Fi, or use <b>Internet</b>.';
-    } else if (!url) msg = 'Connect over the internet needs your WorshipLink website, which isn’t set up on this computer yet: add its address in <b>Settings → Library</b> (WorshipLink Setup Guide).' + (LAN ? ' Devices on the church Wi-Fi can use <b>Wi-Fi</b> meanwhile.' : '');
+    } else if (!url) msg = 'Connect over the internet needs your HymnShip website, which isn’t set up on this computer yet: add its address in <b>Settings → Library</b> (HymnShip Setup Guide).' + (LAN ? ' Devices on the church Wi-Fi can use <b>Wi-Fi</b> meanwhile.' : '');
     else if (status === 'ready') { cls = 'ok'; state = '● Ready · for devices on any network'; }
     else if (status === 'error') { cls = 'bad'; state = '● ' + esc(statusMsg) + ' <button type="button" class="btn sm ghost" data-c="restart">Restart</button>'; }
     else state = esc(statusMsg || 'Starting…') + ' <button type="button" class="btn sm ghost" data-c="restart">Restart</button>';   // (as the remote window had it: a stuck link can be started again)
@@ -484,7 +484,7 @@
       <section class="cx-sec"><h4>Monitor</h4><div class="cx-box">
         ${rowHTML('main', 'Main Screen', L.main, devState(tvs('main')))}
         ${rowHTML('stage', 'Stage', L.stage, devState(tvs('stage')))}
-      </div><p class="hint cx-tv">${via === 'wifi' ? 'A <b>smart TV</b>: open its browser and type the address under Main Screen or Stage, once — bookmark it, and it shows the slides whenever WorshipLink runs.' : 'A <b>smart TV</b>: open the link (Copy link) in its browser, once, and bookmark it.'}</p></section>
+      </div><p class="hint cx-tv">${via === 'wifi' ? 'A <b>smart TV</b>: open its browser and type the address under Main Screen or Stage, once — bookmark it, and it shows the slides whenever HymnShip runs.' : 'A <b>smart TV</b>: open the link (Copy link) in its browser, once, and bookmark it.'}</p></section>
       <section class="cx-sec"><h4>Control</h4><div class="cx-box">
         ${rowHTML('remote', 'Remote', L.remote, devState([...clients].map(connInfo)))}
       </div></section>
@@ -495,7 +495,7 @@
           : rowHTML('lt', 'Lower third', L.lt, lts(c => !c._lan), '<small class="cx-sub">The words alone on a see-through background, for a Browser source in OBS, vMix or Streamlabs (1920 × 1080), on any computer</small>')}
       </div></section>` : '';
     const help = via === 'wifi' && url ? `<p class="hint cx-help"><b>The first time on each phone</b>, it may warn that the connection isn’t private (this computer made its own certificate): Android — <b>Advanced → Proceed</b>; iPhone — <b>Show Details → visit this website</b>. It asks once, and remembers the camera too.</p>
-      <p class="hint cx-help wifi-help"><b>Phone can’t open the link?</b> It must be on this Wi-Fi (not a guest Wi-Fi, not mobile data). ${lanInfo && lanInfo.firewall ? 'Windows may also be blocking it: <button type="button" class="btn sm" data-c="firewall">Allow through Windows Firewall</button> (asks for an administrator’s OK once).' : 'If the computer asks whether to allow WorshipLink on the network, allow it.'}</p>` : '';
+      <p class="hint cx-help wifi-help"><b>Phone can’t open the link?</b> It must be on this Wi-Fi (not a guest Wi-Fi, not mobile data). ${lanInfo && lanInfo.firewall ? 'Windows may also be blocking it: <button type="button" class="btn sm" data-c="firewall">Allow through Windows Firewall</button> (asks for an administrator’s OK once).' : 'If the computer asks whether to allow HymnShip on the network, allow it.'}</p>` : '';
     const html = `${tabs}<div class="state cx-state ${cls}">${state}</div>${addr}${top}${parts}`;
     if (box._h !== html && !(document.activeElement && document.activeElement.id === 'cxAddr')) { box.innerHTML = html; box._h = html; }
     const hb = $('#connectHelp');   // 1.5.0: under the cameras
@@ -509,8 +509,8 @@
     if (b && t) {
       b.classList.toggle('on-air', n > 0);
       t.textContent = n ? `Connect · ${n}` : 'Connect';
-      b.title = n ? `WorshipLink Connect — connected: ${[clients.size ? clients.size + ' remote' : '', tvClients.size ? tvClients.size + ' screen' + (tvClients.size > 1 ? 's' : '') : '', viewers ? viewers + ' stream' : '', camsOn ? camsOn + ' camera' + (camsOn > 1 ? 's' : '') : ''].filter(Boolean).join(', ')}`
-        : 'WorshipLink Connect: one QR code for phones, tablets and TVs — the remote, the Main Screen or Stage on a TV, the stream, phone cameras';
+      b.title = n ? `HymnShip Connect — connected: ${[clients.size ? clients.size + ' remote' : '', tvClients.size ? tvClients.size + ' screen' + (tvClients.size > 1 ? 's' : '') : '', viewers ? viewers + ' stream' : '', camsOn ? camsOn + ' camera' + (camsOn > 1 ? 's' : '') : ''].filter(Boolean).join(', ')}`
+        : 'HymnShip Connect: one QR code for phones, tablets and TVs — the remote, the Main Screen or Stage on a TV, the stream, phone cameras';
     }
     const tn = tvClients.size;
     if (api && api.onScreens && renderButton._n !== tn) { renderButton._n = tn; api.onScreens(tn); }
@@ -582,7 +582,7 @@
         start();
       } else if (a === 'firewall' && LAN && LAN.allowFirewall) {
         b.disabled = true;
-        LAN.allowFirewall().then(r => api.toast(r && r.ok ? 'Done: devices on this network can now reach WorshipLink. Scan the code again.'
+        LAN.allowFirewall().then(r => api.toast(r && r.ok ? 'Done: devices on this network can now reach HymnShip. Scan the code again.'
           : r && r.cancelled ? 'Nothing changed: Windows needs an administrator’s OK for this. Or set this Wi-Fi to Private in Windows Settings → Network & internet.'
             : 'Windows Firewall could not be changed (' + ((r && r.error) || 'unknown') + '). Set this Wi-Fi to Private in Windows Settings → Network & internet, or ask whoever looks after this computer.', r && r.ok ? '' : 'warn', 'firewall', 12000),
         () => api.toast('Windows Firewall could not be changed.', 'warn', 'firewall', 9000)).then(() => { b.disabled = false; });
@@ -611,7 +611,7 @@
 
   window.CMRemoteHost = {
     init, notify, lowerThirdUrl, ensureOn, lowerThirdLocalUrl, lowerThirdWifiUrl, lanReady, sendTimer,
-    openConnect, openDialog: openConnect, openTV: openConnect,   // 1.4.2: one window, WorshipLink Connect (was Phone remote and TV)
+    openConnect, openDialog: openConnect, openTV: openConnect,   // 1.4.2: one window, HymnShip Connect (was Phone remote and TV)
     sendLowerThird: (c, lt) => sendLt(c, lt),   // 1.4.0: the camera links show the lower third too (cameras.js)
     sendTV,                                      // 1.4.2: screens showing the output (Connect: Main Screen, Stage)
     shapesChanged,                               // 1.4.2: the Slide shapes, sent to those screens again

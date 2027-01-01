@@ -195,9 +195,9 @@
       ready = true; everConnected = true; attempts = 0; hostV = m.v || 1; if (conn && conn._lan) lanFails = 0;
       clearTimeout(setupTimer); clearTimeout(downTimer); downSince = 0;
       localStorage.setItem('cm-remote-pin:' + hostId, pin);
-      // a computer on a very old version sends the old default church name: show WorshipLink instead
+      // a computer on an older version sends the app's earlier name when no church name is typed: show HymnShip instead
       const church = String(m.church || '').trim();
-      $('#church').textContent = !church || church === 'Church ' + 'Presenter' ? 'WorshipLink' : church;
+      $('#church').textContent = !church || church === 'Church ' + 'Presenter' || church === 'WorshipLink' ? 'HymnShip' : church;
       if (church && !conn._lan) try { localStorage.setItem('cm-remote-church', church); } catch (e) { /* ignore */ }
       if (!conn._lan && !onLanPage && window.CMShortcut) CMShortcut.keep('cm-remote-last', { id: hostId, pin, church });   // 1.4.0: for an iPhone shortcut
       setConn('ok', 'Connected');
@@ -301,14 +301,14 @@
   /* ---------- Pairing with a control computer: QR code (camera) or the pasted link ---------- */
   // The control computer's link: …/remote.html#id=cmp-…&pin=1234 (Internet), or http://<its address>:<port>/remote#id=…
   // (Wi-Fi, 1.0.0). 1.0.0 (seventh round): a link to another page — the computer's Wi-Fi remote, or the remote page of
-  // another WorshipLink website — is opened (url); this page's own link connects here.
+  // another HymnShip website — is opened (url); this page's own link connects here.
   function parseLink(text) {
     try {
       const u = new URL(String(text).trim(), location.href);
       const p = new URLSearchParams(u.hash.slice(1) || u.search.slice(1));
       const id = p.get('id') || '', pn = p.get('pin') || '';
       if (!/^cmp-[a-z0-9]{6,}$/.test(id)) return null;
-      // 1.4.2: WorshipLink Connect's code: straight to the remote (the computer's Wi-Fi one, or this website's)
+      // 1.4.2: HymnShip Connect's code: straight to the remote (the computer's Wi-Fi one, or this website's)
       if (/\/connect(\.html)?\/?$/.test(u.pathname)) {
         const port = /^\d{2,5}$/.test(p.get('p') || '') ? p.get('p') : '';
         if (port) return { id, pin: /^\d{4}$/.test(pn) ? pn : '', url: `http://${u.hostname}:${port}/remote#id=${id}&pin=${pn}`, wifi: true };
@@ -378,7 +378,8 @@
       await loadQrReader();
       scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
     } catch (e) {
-      $('#pairErr').textContent = e.name === 'NotAllowedError' ? 'The camera was not allowed. Allow it in the phone settings, or paste the link instead.' : (e.message || 'The camera could not start');
+      $('#pairErr').textContent = e.name === 'NotAllowedError' ? 'The camera was not allowed. Allow it in the phone settings, or paste the link instead.'
+        : e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? 'No camera was found on this device: paste the link instead.' : (e.message || 'The camera could not start');
       return;
     } finally { scanStarting = false; }
     // the pair screen was left while the camera was starting (a link was pasted, the page was hidden): stop it again
@@ -397,7 +398,7 @@
         if (code && code.data) {
           const link = parseLink(code.data);
           if (link) { if (navigator.vibrate) navigator.vibrate(60); setHost(link); return; }
-          $('#pairErr').textContent = 'That QR code is not a WorshipLink remote code.';
+          $('#pairErr').textContent = 'That QR code is not a HymnShip code. On the computer: click Connect, then scan the code it shows.';
         }
       }
       scanRaf = requestAnimationFrame(tick);
@@ -420,7 +421,7 @@
   $('#linkInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('#linkGo').click(); });
   $('#pinRepair').onclick = () => showPair();
   $('#lastBtn').onclick = () => { const l = lastLink(); if (l) setHost({ id: l.id, pin: l.pin, url: '' }); };
-  if (window.CMShortcut && !onLanPage) CMShortcut.mount($('#scPair'), 'WorshipLink Remote', 'icons/remote-192.png');
+  if (window.CMShortcut && !onLanPage) CMShortcut.mount($('#scPair'), 'HymnShip Remote', 'icons/remote-192.png');
   $('#themeBtn').onclick = () => { const t = CMTheme.next(); toast(t.name + ' colours'); };   // 17.7
   $('#pairChange').onclick = () => { if (confirm('Connect this phone to a different computer?')) { closeLink(); showPair(); } };
   // Installed as an app: keep its own small offline copy of this page (and always the newest one when online)
@@ -1119,8 +1120,8 @@
     else { const t = tab === 'item' && !itemView ? 'live' : tab; tab = ''; showTab(t || 'live'); }
   }
   // 17.7.4: the version of the remote page (it comes from the website)
-  document.querySelectorAll('.app-ver').forEach(p => { p.textContent = 'WorshipLink ' + (window.CM_VERSION || ''); });
-  $('#church').title = 'WorshipLink ' + (window.CM_VERSION || '');
+  document.querySelectorAll('.app-ver').forEach(p => { p.textContent = 'HymnShip ' + (window.CM_VERSION || ''); });
+  $('#church').title = 'HymnShip ' + (window.CM_VERSION || '');
   applyLayout();
   if (tabletQ.addEventListener) tabletQ.addEventListener('change', applyLayout); else tabletQ.addListener(applyLayout);
 

@@ -1,4 +1,4 @@
-/* WorshipLink 1.5.0: the library on Cloudflare (no Google needed).
+/* HymnShip: the library on Cloudflare (no Google needed).
    This file runs on Cloudflare with the website (Pages "advanced mode": a _worker.js file in the uploaded folder;
    _routes.json sends only /api/* here, so the website's own files stay free and fast). It keeps the church's library
    in a D1 database linked to the website as LIBRARY (website → Settings → Bindings → D1 database).
@@ -18,7 +18,7 @@ const MAX_FILE = 20 * 1048576;   // 1.0.0: 20 MB as Windows counts it (it was 20
 const DEFAULT_PW = '1234';   // the largest file the library takes (videos): 20 MB
 const DIRS = ['root', 'songs', 'bibles', 'schedules', 'backgrounds', 'custom', 'videos', 'templates', 'reports'];
 const KEEP_BIN_MS = 30 * 86400e3;
-const VERSION = '1.0.6';
+const VERSION = '1.0.0';
 // 1.0.1: small files can be read together, at most this many in one request (GET /api/files?blobs=a,b,…). The answers to
 // list and revs say so ("bulk"), so a device only asks a website that can.
 const BULK = 40, BULK_PART = 262144;
@@ -93,6 +93,7 @@ async function api(req, env, url) {
   const db = env.LIBRARY;
   const path = url.pathname.replace(/^\/api\/?/, '');
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  // (app: WorshipLink, the name up to 1.0.6: a desktop app that old connects only to a server that says so)
   if (!db) return path === 'hello' ? json({ app: 'WorshipLink', version: VERSION, db: false }) : fail(503, 'No library database is linked to this website yet (Settings → Bindings → D1 database, named LIBRARY)');
   await setup(db);
   const hash = await getMeta(db, 'pw');

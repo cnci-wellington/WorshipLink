@@ -258,8 +258,8 @@
      a speaker chosen for it (off at first). Both can be open at once; both show the same camera and lower third. */
   let src = { kind: 'camera', deviceId: '' }, camStream = null;
   const outs = {
-    window: { name: 'cm-stream', title: 'Zoom/OBS — WorshipLink', size: 'popup,width=1280,height=720', win: null, display: null },
-    screen: { name: 'cm-stream-screen', title: 'Stream Screen — WorshipLink', size: 'popup,width=960,height=540', win: null, display: null, screen: true, ratio: 0, sound: '' }
+    window: { name: 'cm-stream', title: 'Zoom/OBS — HymnShip', size: 'popup,width=1280,height=720', win: null, display: null },
+    screen: { name: 'cm-stream-screen', title: 'Stream Screen — HymnShip', size: 'popup,width=960,height=540', win: null, display: null, screen: true, ratio: 0, sound: '' }
   };
   const FS_CSS = '.fs{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);cursor:pointer;z-index:5}' +
     '.fs div{font:600 22px system-ui,sans-serif;background:#e2b04a;color:#1b1505;padding:16px 26px;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.5);text-align:center;line-height:1.4}' +
@@ -363,7 +363,7 @@
     list.forEach(o => o.display.setBackground(src.kind));
     stopCamera();
     if (src.kind !== 'camera') { list.forEach(o => show(o, null)); return ''; }
-    // 1.4.0: one of WorshipLink's cameras (a phone or a camera set up in Connect → Cameras): its picture comes from js/cameras.js
+    // 1.4.0: one of HymnShip's cameras (a phone or a camera set up in Connect → Cameras): its picture comes from js/cameras.js
     const slot = /^slot:(\d)$/.exec(src.deviceId || '');
     if (slot) { showSlot(+slot[1]); return ''; }
     const md = navigator.mediaDevices;

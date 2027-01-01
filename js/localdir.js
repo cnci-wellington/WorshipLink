@@ -4,12 +4,15 @@
    sent from the folder to Google Drive, and a file changed or deleted here by hand is simply replaced from Drive.
    The desktop app and the website (Chrome or Edge on a computer) can share one folder, so a computer downloads the
    library only once — also after the browser's data has been cleared.
-   Which Drive version each file is (Drive id, modified time, size) is kept in .worshiplink-library.json; a file
+   Which Drive version each file is (Drive id, modified time, size) is kept in .hymnship-library.json (in a folder made
+   up to 1.0.6: .worshiplink-library.json, which stays the list of that folder); a file
    is only used while it is exactly the version Google Drive lists.
    Back ends: the desktop app's own file access (window.cmDesktop.library), or the browser's File System Access API. */
 (function () {
   'use strict';
-  const INDEX = '.worshiplink-library.json';
+  const INDEX_NOW = '.hymnship-library.json', INDEX_BEFORE = '.worshiplink-library.json';
+  let INDEX = INDEX_NOW;   // HymnShip 1.0.0: set for each folder (indexOf)
+  const indexOf = async b => (!(await b.size(INDEX_NOW) >= 0) && await b.size(INDEX_BEFORE) >= 0 ? INDEX_BEFORE : INDEX_NOW);
   const README = 'READ ME.txt';
   const DIRS = { songs: 'Songs', bibles: 'Bibles', schedules: 'Schedules', backgrounds: 'Backgrounds', custom: 'Custom', videos: 'Videos', templates: 'Templates', reports: 'Reports', root: '' };
   const desk = () => (window.cmDesktop && window.cmDesktop.library) || null;
@@ -49,6 +52,12 @@
   function safeName(name) {
     let n = String(name).replace(BAD, '_').replace(/[. ]+$/, '');
     if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(n)) n = '_' + n;
+    const size = s => enc(s).length;
+    if (size(n) > 200) {   // HymnShip 1.0.0: longer than a computer lets a file's name be (see toFilename in js/songs.js): the end goes, the ending (.jpg) stays
+      const tail = (n.match(/\.[a-z0-9]{1,8}$/i) || [''])[0]; let out = '', k = size(tail);
+      for (const ch of n.slice(0, n.length - tail.length)) { k += size(ch); if (k > 200) break; out += ch; }
+      n = out.replace(/[. ]+$/, '') + tail;
+    }
     return n || '_';
   }
   function fileFor(r) {
@@ -89,7 +98,8 @@
         try { await w.write(data); await w.close(); } catch (e) { try { await w.abort(); } catch (x) { /* ignore */ } throw e; }
       },
       async remove(path) { try { const { d, name } = await at(path, false); await d.removeEntry(name); } catch (e) { /* already gone */ } },
-      async isEmpty() { for await (const k of root.keys()) { if (k !== INDEX) return false; } return true; }
+      async isEmpty() { for await (const k of root.keys()) { if (k !== INDEX_NOW && k !== INDEX_BEFORE) return false; } return true; },
+      list: null   // (the website never works without the library online: see rebuild)
     };
   }
   function desktopBackend(info) {
@@ -101,20 +111,47 @@
       size: path => L.size(path),
       async write(path, data) { await L.write(path, data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data); },
       remove: path => L.remove(path),
-      isEmpty: () => L.isEmpty()
+      isEmpty: () => L.isEmpty(),
+      list: L.list ? () => L.list() : null
     };
   }
 
   /* ---------- The index of what is in the folder ---------- */
   async function readIndexFile() {
-    try { const b = await be.read(INDEX); if (b) { const j = JSON.parse(new TextDecoder().decode(b)); if (j && j.files) return j; } }
-    catch (e) { if (e && e.name === 'NotAllowedError') throw e; }
-    return null;
+    for (let k = 0; ; k++) {
+      let b;
+      try { b = await be.read(INDEX); }
+      catch (e) {   // another program has the file at this moment (a virus scanner, OneDrive): it lets go of it soon
+        if (e && e.name === 'NotAllowedError') throw e;
+        if (k < 3) { await new Promise(r => setTimeout(r, 250)); continue; }
+        return null;
+      }
+      try { if (b) { const j = JSON.parse(new TextDecoder().decode(b)); if (j && j.files) return j; } } catch (e) { /* damaged */ }
+      return null;
+    }
   }
+  let lost = false;   // there is no list, or it can't be read
   async function loadIndex() {
     const j = await readIndexFile();
+    lost = !j;
     idx = j || { files: {} };
     dirty = new Map();
+  }
+  // HymnShip 1.0.0: Offline mode, and the list of what is in the folder is damaged or gone (the power went while it was being saved; or
+  // only the folders Songs, Bibles… were copied here): the library was all there, but opened empty. The list is made again from the
+  // files. Returns how many there are.
+  async function rebuild() {
+    if (!be || !lost || !be.list) return 0;
+    lost = false;
+    let found; try { found = await be.list(); } catch (e) { return 0; }
+    let n = 0;
+    for (const f of found || []) {
+      if (!f.size) continue;   // an empty file: nothing in it
+      remember(f.path, { id: 'offline:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), mtime: Math.round(f.mtime) || Date.now(), size: f.size, file: f.path, offline: true });
+      n++;
+    }
+    if (n) { mode = 'offline'; forceSave = true; await saveIndex(); }
+    return n;
   }
   function remember(r, entry) {
     if (entry) idx.files[r] = entry; else delete idx.files[r];
@@ -135,7 +172,9 @@
     try {
       const disk = await readIndexFile();
       if (holdBack(disk)) return;
-      const files = disk ? disk.files : {};
+      // (HymnShip 1.0.0: when the list on the disk can't be read, the one in memory is written. Before, it was written with nothing in it
+      // but the file just saved, and the rest of the library was gone from it)
+      const files = disk ? disk.files : { ...idx.files };
       for (const [r, e] of changes) { if (e) files[r] = e; else delete files[r]; }
       const next = { app: 'worshiplink-library', version: 1, account: account || (disk && disk.account) || idx.account || '', updated: Date.now(), files };
       if (mode) next.mode = mode;
@@ -163,10 +202,10 @@
     try {
       if (await be.size(README) >= 0) return;
       await be.write(README, enc([
-        'WorshipLink - library folder on this computer',
+        'HymnShip - library folder on this computer',
         '',
-        'A copy of the church\'s WorshipLink library online (on Cloudflare or in Google Drive), kept',
-        'up to date by the WorshipLink desktop app and website (Chrome or Edge) on this computer. Both can use this',
+        'A copy of the church\'s HymnShip library online (on Cloudflare or in Google Drive), kept',
+        'up to date by the HymnShip desktop app and website (Chrome or Edge) on this computer. Both can use this',
         'folder, so the library is downloaded only once, also after the browser\'s data has been cleared.',
         '',
         'It is updated one way: the library online -> this folder. Don\'t change files here: make changes in the',
@@ -176,7 +215,7 @@
         'here only. Switching back to Online wipes them and copies the library online here again.',
         '',
         'Don\'t move this folder into a Google Drive folder on this computer (it would be uploaded again).',
-        'It can also be used as a backup: WorshipLink -> Import a library folder...'
+        'It can also be used as a backup: HymnShip -> Import a library folder...'
       ].join('\r\n') + '\r\n'));
     } catch (e) { /* not needed for anything */ }
   }
@@ -317,6 +356,7 @@
   async function use(backend) {
     await saveIndex();
     be = backend; pending = null; warned = false; heldBack = false;
+    INDEX = await indexOf(be);
     await loadIndex();
     if (holdBack(idx)) return;
     mode = desk() && idx.mode === 'offline' ? 'offline' : '';
@@ -356,10 +396,10 @@
     }
     if (!canPick()) throw new Error(isHandheld ? 'Phones and tablets keep the library in the browser: the library folder is for computers.' : 'This browser can’t keep the library in a folder. Use Chrome or Edge on a computer, or the desktop app.');
     let h;
-    try { h = await window.showDirectoryPicker({ id: 'worshiplink-library', mode: 'readwrite', startIn: 'documents' }); }
+    try { h = await window.showDirectoryPicker({ id: 'hymnship-library', mode: 'readwrite', startIn: 'documents' }); }
     catch (e) { if (e && e.name === 'AbortError') return false; throw e; }
     const b = browserBackend(h);
-    if (!(await b.size(INDEX) >= 0) && !(await b.isEmpty()) && confirmNonEmpty && !confirmNonEmpty(h.name)) return false;
+    if (!(await b.size(INDEX_NOW) >= 0) && !(await b.size(INDEX_BEFORE) >= 0) && !(await b.isEmpty()) && confirmNonEmpty && !confirmNonEmpty(h.name)) return false;
     await CMStore.setKV('pcFolder', h);
     await use(b);
     return true;
@@ -372,7 +412,7 @@
     await use(browserBackend(h));
     return true;
   }
-  // Desktop: use the folder again (the one set before, or Documents/WorshipLink Library).
+  // Desktop: use the folder again (the one set before, or Documents/HymnShip Library).
   async function start() {
     if (!desk()) return false;
     const info = await desk().setEnabled(true);
@@ -397,8 +437,9 @@
 
   window.CMLocal = {
     init, choose, reconnect, start, stop, get, has, put, drop, prune, listing, counts, saveIndex, setAccount, safeName,
-    write, wipeOffline, setMode, offlineCount, offlineFiles, offlineEntries, saveCopy,
+    write, wipeOffline, setMode, rebuild, offlineCount, offlineFiles, offlineEntries, saveCopy,
     get mode() { return mode; },
+    get lost() { return lost; },
     get heldBack() { return heldBack; },   // website: not used because the desktop app here is in Offline mode
     onChange: f => listeners.add(f),
     set onWarn(f) { onWarn = f; },

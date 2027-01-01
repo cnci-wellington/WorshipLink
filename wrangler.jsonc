@@ -1,9 +1,8 @@
-// WorshipLink on Cloudflare from GitHub (0.0.1): Workers & Pages → Create application → From Git repository → this repository.
-// Cloudflare reads this file: the website's files, the library server (_worker.js) for /api/*, and the library's
-// database (D1 "worshiplink", linked as LIBRARY), which it makes on the first deploy, or uses if it is there already.
-// Nothing to fill in. (Uploading this folder by hand instead: make a Pages project and link the database there.)
+// The church's HymnShip website on Cloudflare: the Worker "hymnship", from this repository.
+// Its database is called "worshiplink" (the app's earlier name): the church's whole library is in it.
+// Never change database_name: with another name Cloudflare would link a new, empty database.
 {
-  "name": "worshiplink",
+  "name": "hymnship",
   "main": "_worker.js",
   "compatibility_date": "2025-10-01",
   "assets": {

@@ -10,11 +10,13 @@
   // also when this page runs inside the desktop app (app://…) or from a file.
   // 1.0.0 (public): worked out on each use: the desktop app can be given the website's address while it runs
   const OWN_SRC = document.currentScript && document.currentScript.src;
+  // HymnShip 1.0.0: a computer whose library is on the church's website on Cloudflare: that website (js/app.js keeps its address there)
+  function cloudSite() { try { const c = JSON.parse(localStorage.getItem('cm-cloud') || 'null'); return (c && c.site) || ''; } catch (e) { return ''; } }
   function siteBase() {
     try {
       const own = OWN_SRC ? new URL('../', OWN_SRC).href : new URL('./', location.href).href;
       if (/^https?:/.test(own)) return own;
-      const site = window.CM_CONFIG && window.CM_CONFIG.siteUrl;
+      const site = cloudSite() || (window.CM_CONFIG && window.CM_CONFIG.siteUrl);
       return site ? new URL(site.replace(/\/?$/, '/')).href : own;
     } catch (e) { return ''; }
   }
@@ -604,7 +606,7 @@
     const w = window.open('', 'cm-output', 'popup,width=960,height=540');
     if (!w) return null;
     const d = w.document;
-    d.title = 'Main Screen — WorshipLink';   // 1.4.2: was Output
+    d.title = 'Main Screen — HymnShip';   // 1.4.2: was Output
     d.body.innerHTML = '';
     const st = d.createElement('style');
     st.textContent = 'html,body{margin:0;height:100%;background:#000;overflow:hidden}#out{position:fixed;inset:0}' +

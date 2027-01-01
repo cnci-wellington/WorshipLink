@@ -1,4 +1,4 @@
-/* WorshipLink — operator console. */
+/* HymnShip — operator console. */
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
@@ -23,7 +23,7 @@
     // Live stream lower third (see js/stream.js)
     ltSize: 'medium', ltStyle: 'band', ltMaxFont: 64, ltJoin: true, ltSongTitle: false, ltRef: true
   };
-  // Translation slots shown from the start. KJV is bundled (public domain); the others are filled by importing XML.
+  // Translation slots shown from the start. KJV is bundled; the others are filled by importing XML.
   const SLOTS = [
     { id: 'kjv', abbr: 'KJV', name: 'King James Version' },
     { id: 'nkjv', abbr: 'NKJV', name: 'New King James Version' },
@@ -68,12 +68,16 @@
   };
   // Slide-style settings shared through the library folder (settings.json). Others stay per computer.
   // The church's name, if one was typed in Settings. The default name of very old versions counts as none (the app then
-  // says WorshipLink), so it never shows. Nothing stored is changed.
+  // says HymnShip), so it never shows. Nothing stored is changed.
   const OLD_DEFAULT = 'Church ' + 'Presenter';
   const churchLabel = s => { const n = String((s && s.churchName) || '').trim(); return n === OLD_DEFAULT ? '' : n; };
-  // 1.2.0: what a saved file is (its "app" field ends with -schedule, -template or -custom; files saved before 1.2.0
-  // carry the earlier prefix and are read the same way, and get the new one when next saved)
+  // 1.2.0: what a saved file is (its "app" field ends with -schedule, -template, -custom or -usage). The word before it is
+  // only a mark and is never shown: files go on being saved with "worshiplink-", the name of this app up to 1.0.6, so
+  // that a computer on an older version and Church Manager read them too
   const isKind = (d, kind) => !!d && typeof d.app === 'string' && d.app.endsWith('-' + kind);
+  // HymnShip 1.0.0: the library server's answer (api/hello). It says WorshipLink, the name up to 1.0.6: a desktop app that old connects to
+  // nothing else, and the church's computers may be updated after its website
+  const ourServer = h => !!h && /^(?:HymnShip|WorshipLink)$/.test(h.app || '');
   const SHARED = ['churchName', 'logoImage', 'desktopLink', 'bg', 'fg', 'bgName', 'dim', 'font', 'maxFont', 'align', 'bibleAlign', 'songValign',
     'shadow', 'uppercase', 'showFooter', 'songCredits', 'verseNumbers', 'fade', 'linesPerSlide', 'charsPerSlide', 'tithesName', 'tithesNumber', 'tithesCode', 'tithesRef',
     'ltSize', 'ltStyle', 'ltMaxFont', 'ltJoin', 'ltSongTitle', 'ltRef', 'bibleOff', 'bibleLang', 'ccliLicence'];
@@ -148,7 +152,7 @@
     if (e.name === 'OfflineError' || /failed to fetch|networkerror|network error|load failed|ERR_INTERNET|ERR_NETWORK/i.test(e.message || '')) return 'the internet went away';
     if (e.name === 'AuthError') return S.cloud ? 'the church password has to be entered again' : 'the Google sign-in has to be done again';
     return String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '').replace(/\.$/, '')
-      .replace(/^(?!Google|WorshipLink|Drive|OBS|CCLI)([A-Z])(?=[a-z])/, c => c.toLowerCase());
+      .replace(/^(?!Google|HymnShip|Drive|OBS|CCLI)([A-Z])(?=[a-z])/, c => c.toLowerCase());
   };
   const jobNum = n => Number(n || 0).toLocaleString();
   function jobBytes(a, b) {   // "180 of 520 MB", "0.4 of 1.8 GB"
@@ -685,7 +689,9 @@
       return { small: n ? n + ' item' + (n === 1 ? '' : 's') : 'empty', title: 'Click to add new items to this section · double-click to rename' };
     };
     // If only the selection/live/chosen-section markers changed, patch classes (keeps double-click working).
-    const sig = S.schedule.map(it => (it.uid || '') + itemInfo(it).title).join('|') + (ro ? '#ro' : '');
+    // (1.0.0: with the small line and "missing" too: a presentation with one slide more, a song's new artist, a deleted presentation or a translation
+    //  that came kept the old line until something else changed)
+    const sig = S.schedule.map(it => { const f = itemInfo(it); return (it.uid || '') + f.title + '\n' + (f.sub || '') + (f.missing ? '!' : ''); }).join('|') + (ro ? '#ro' : '');
     if (sig === renderSchedule.sig && ol.children.length === S.schedule.length) {
       [...ol.children].forEach((li, i) => {
         const it = S.schedule[i];
@@ -911,7 +917,7 @@
 
   function goLive(item, index, schedIndex) {
     const slides = buildSlides(item);
-    if (!slides.length) { toast('Nothing to show for this item', 'warn'); return; }
+    if (!slides.length) { toast('Nothing to show for this item', 'warn', 'noslides'); return; }
     S.live = { item, slides, index: Math.max(0, Math.min(index || 0, slides.length - 1)), schedIndex: schedIndex == null ? -1 : schedIndex };
     S.mode = 'live';
     S.loopPaused = false;
@@ -972,6 +978,63 @@
     updateOutStatus();
     CMRemoteHost.notify(); CMCameras.notify();
     noteSongShown();   // 1.4.3: the CCLI report
+    noteLive();
+  }
+
+  /* HymnShip 1.0.0: the desktop app's page stopped in the middle of a service (memory, graphics), or the page was loaded again by accident (Ctrl+R, F5,
+     a phone pulled down): what was live is live again, and the screens that were on carry on. For that, what is live is noted: by the desktop app's
+     other part, in memory (main.js, which also knows the screens: pageGone); on the website in this tab only, with its open windows. */
+  const LIVE_NOTE = 'cm-live-note';
+  let noting = false, noteTimer = null, noted = null, keepPlace = false;
+  function noteNow() {
+    const L = S.live, on = { here: !$('#localOut').hidden, mirror: !!S.mirror };
+    if (!desk()) { OUTS.forEach(f => { on[f] = isOpenFor(f); }); on.window = CMStream.isOpen(); }
+    const v = L || S.mode !== 'live' || Object.values(on).some(Boolean) ? JSON.stringify({ ...(L ? { item: L.item, i: L.schedIndex, n: L.index } : {}), mode: S.mode, sched: S.scheduleName, on }) : '';
+    if (v === noted) return;   // (asked every two seconds: written only when something is different)
+    noted = v;
+    if (desk()) { if (desk().noteLive) desk().noteLive(v); return; }
+    try { if (v) sessionStorage.setItem(LIVE_NOTE, v); else sessionStorage.removeItem(LIVE_NOTE); } catch (e) { /* no room, or not allowed: without it, then */ }
+  }
+  function noteLive() { if (!noting) return; clearTimeout(noteTimer); noteTimer = setTimeout(noteNow, 200); }
+  let backItem = null;
+  function liveAgain(last) {
+    const was = backItem; if (last) backItem = null;
+    if (!was || S.live) { backItem = null; return; }
+    try {
+      const i = was.sched === S.scheduleName && S.schedule[was.i] && sameItem(S.schedule[was.i], was.item) ? was.i : -1, item = i >= 0 ? S.schedule[i] : was.item;
+      if (!buildSlides(item).length) return;   // its song isn't there yet: once more when the library has been read
+      backItem = null; setPreview(item, i); goLive(item, was.n, i);
+      if (was.mode === 'clear' || was.mode === 'logo' || was.mode === 'black') setMode(was.mode);
+    } catch (e) { backItem = null; }
+  }
+  async function comeBack() {
+    let b = null, was = null;
+    try {
+      if (desk()) b = desk().back ? await desk().back() : null;
+      else if ((performance.getEntriesByType('navigation')[0] || {}).type === 'reload') b = { times: 0, note: sessionStorage.getItem(LIVE_NOTE) };
+      was = JSON.parse((b && b.note) || 'null');
+    } catch (e) { /* nothing noted */ }
+    noting = true;
+    if (!b) { noteNow(); return; }   // an ordinary start
+    if (!b.screens) b.screens = (was && was.on) || {};   // (the website: its own windows, which a browser lets it have back)
+    // a passage: its translations may be put away to save memory
+    if (was && was.item && was.item.type === 'bible') for (const id of [was.item.bibleId, was.item.bibleId2]) { const x = id && S.bibles.get(id); if (x && x._parked) await Promise.race([wakeBible(x), sleep(4000)]).catch(() => {}); }
+    const on = OUTS.filter(f => b.screens[f]), all = on.length || b.screens.window;
+    backItem = b.times < 2 && was && was.item ? was : null; liveAgain();
+    if (b.times < 2 && was && !was.item && ['logo', 'black'].includes(was.mode)) setMode(was.mode);   // (nothing live, but the screens were black, or had the logo)
+    keepPlace = b.times === 0;   // (loaded again: the windows are where they were, full screen; moving them would end that)
+    on.forEach(f => openFor(f, true));
+    keepPlace = false;
+    if (b.screens.window) openStream();
+    if (b.times < 2 && was && was.on && was.on.here) {   // Fullscreen here, or mirror mode on a phone: the slide fills the page again at once
+      if (was.on.mirror) startMirror(); else openLocal();
+      // ... and the screen, as soon as it may: that takes a touch, a click or a key (the desktop app needs none)
+      window.cmFullAgain = () => { const box = $('#localOut'), fs = box.requestFullscreen || box.webkitRequestFullscreen; if (box.hidden || !fs || document.fullscreenElement) return false; const p = fs.call(box); if (p && p.catch) p.catch(() => {}); return true; };
+      if (desk()) { if (desk().fullHere) desk().fullHere().catch(() => {}); }
+      else ['pointerup', 'keydown'].forEach(t => document.addEventListener(t, () => window.cmFullAgain(), { once: true, capture: true }));
+    }
+    if (b.times === 1) toast(`HymnShip’s window stopped, and was opened again by itself. ${all ? 'The screens are back as they were.' : 'Nothing is lost.'}`, 'warn', 'back', 12000);
+    if (b.times > 1) toast('HymnShip’s window stopped again, so the screens were left off this time. Click Activate screen to turn them on. If a video or a large picture was live both times, leave it out.', 'warn', 'back', 20000);
   }
 
   /* ================= 1.4.0: Share a screen (computers only) =================
@@ -1224,6 +1287,7 @@
         : 'Activate screen: turn on the screens (the ▾ beside it: which screen shows what)';
     }
     if (!$('#screenPop').hidden) renderPop();
+    noteLive();
   }
   // (the names of 1.4.x, called from many places)
   function updateOutStatus() {
@@ -1383,7 +1447,7 @@
     if (d) {
       rows = d.screens.map((sc, i) => {
         const f = OUTS.find(g => map[g] === sc) || '', cur = sc === d.currentScreen;
-        const sub = `${sc.width}×${sc.height}${cur ? ' · the one WorshipLink is on' : ''}${f && isOpenFor(f) ? ' · on' : ''}`;
+        const sub = `${sc.width}×${sc.height}${cur ? ' · the one HymnShip is on' : ''}${f && isOpenFor(f) ? ' · on' : ''}`;
         const opts = [`<option value=""${f ? '' : ' selected'}>Not used</option>`].concat(OUTS.map(g => {
           const at = map[g] && map[g] !== sc ? d.screens.indexOf(map[g]) + 1 : 0;   // greyed out: on another screen
           return `<option value="${g}"${g === f ? ' selected' : ''}${at ? ' disabled' : ''}>${outName(g)}${at ? ` · on screen ${at}` : ''}</option>`;
@@ -1532,7 +1596,7 @@
     CMCameras.reconcile();
     updateScreensStatus();   // (the panel too, if it is open)
   }
-  // 1.4.0: the stream's camera is one of WorshipLink's five cameras — the computer's own (Camera 1 unless set otherwise),
+  // 1.4.0: the stream's camera is one of HymnShip's five cameras — the computer's own (Camera 1 unless set otherwise),
   // a USB camera or a phone — set up in Cameras…; Off ones aren't listed (the chosen one is, even if set to Off since).
   function refreshCameras() {
     const sel = $('#streamCam'), cur = streamPref.cam;
@@ -1643,6 +1707,7 @@
   // one other screen (the projector), or asks which; with only this screen it stays an ordinary window. An output whose
   // screen isn't connected stays an ordinary window, and says so.
   async function placeFor(f) {
+    if (keepPlace) return;   // HymnShip 1.0.0: taken over after a reload: it stays where it is (comeBack)
     screenFor = f;
     // Opening the window uses up the click; if Chrome still has to ask for screen access, let the operator press a
     // button for it (a fresh click) instead of failing silently.
@@ -1754,6 +1819,7 @@
     leaveFullscreen();
     if (S.mirror) endMirror();
     else keepAwake(CMRemoteHost.tvCount > 0);
+    noteLive();
   }
 
   /* ---------- Mirror mode: this phone or tablet shows only the slide, for AirPlay / screen mirroring ----------
@@ -1766,7 +1832,7 @@
     document.body.classList.add('mirroring');
     openLocal();
     keepAwake(true);
-    try { history.pushState({ cmMirror: 1 }, ''); } catch (e) { /* ignore */ }   // Android back button leaves mirror mode
+    try { if (!(history.state && history.state.cmMirror)) history.pushState({ cmMirror: 1 }, ''); } catch (e) { /* ignore */ }   // Android back button leaves mirror mode
   }
   function endMirror() {
     S.mirror = false;
@@ -1882,12 +1948,12 @@
       : CMLocal.connected ? (CMLocal.count ? '' : `<span class="muted">The library folder on this computer (${esc(CMLocal.label)}) is still empty: ${S.cloud ? 'it fills by itself with the next sync' : 'sign in once to fill it'}.</span>`)
       : CMLocal.needsPermission ? `<button class="btn" data-act="pcallow">Use the library folder “${esc(CMLocal.label)}”</button><span class="muted">The browser asks for your OK again, then the library loads from this computer.</span>`
       : `<button class="btn" data-act="pcfolder">Use the library folder on this computer…</button><span class="muted">Already downloaded on this computer (the desktop app or Chrome/Edge)? Load it from there instead of downloading it again.</span>`;
-    const setup = googleReady() ? '' : (window.cmDesktop ? '<span class="muted">Google isn’t set up on this computer yet: paste your WorshipLink website’s address in Settings → Library (WorshipLink Setup Guide) — or use WorshipLink on this computer only (Offline mode, Settings → Library).</span>'
+    const setup = googleReady() ? '' : (window.cmDesktop ? '<span class="muted">Google isn’t set up on this computer yet: paste your HymnShip website’s address in Settings → Library (HymnShip Setup Guide) — or use HymnShip on this computer only (Offline mode, Settings → Library).</span>'
       : '<span class="muted">First set the Google client ID in js/config.js (USER-GUIDE.md → Google Drive).</span>');
     if (S.localLoading) return '<div class="empty big">Loading the library from the folder on this computer…</div>';
     if (cloudMissing()) return '<div class="empty big">The library on Cloudflare isn’t set up yet.<span class="muted">This website’s database isn’t linked yet. <b>Settings → Library</b> says what to do.</span></div>';
     if (S.cloud && f && !offlineMode()) {   // 1.5.0: the library on Cloudflare
-      if (f.notReady) return '<div class="empty big">The library on Cloudflare isn’t set up yet.<span class="muted">On the church computer: WorshipLink desktop app → Settings → Library → Set up syncing… → Cloudflare.</span></div>';
+      if (f.notReady) return '<div class="empty big">The library on Cloudflare isn’t set up yet.<span class="muted">On the church computer: HymnShip desktop app → Settings → Library → Set up syncing… → Cloudflare.</span></div>';
       if (f.status !== 'connected') return '<div class="empty big">The library is closed without the church password.<button class="btn primary" data-act="signin">Enter password</button></div>';
     }
     if (!f) return `<div class="empty big">The song library is kept in Google Drive.
@@ -2196,7 +2262,7 @@
       return `<tr data-id="${esc(o.id)}" class="${o.use ? '' : 'off'}">
         <td class="b-use"><input type="checkbox" data-bible-use="${esc(o.id)}" ${o.use ? 'checked' : ''} ${ro || last ? 'disabled' : ''} aria-label="Use ${esc(o.abbr)}" title="${last ? 'At least one Bible stays in use' : o.use ? 'In use: untick to leave it out of the translation lists' : 'Not in use: tick to show it in the translation lists'}"></td>
         <th scope="row" class="b-abbr">${esc(o.abbr)}</th>
-        <td>${esc(o.name)}<small>${o.builtin ? 'Built in · public domain' : count.toLocaleString() + ' verses · ' + esc((b && b.file) || '')}</small></td>
+        <td>${esc(o.name)}<small>${(count || (o.builtin ? 31102 : 0)).toLocaleString()} verses${o.builtin ? '' : ' · ' + esc((b && b.file) || '')}</small></td>
         <td class="b-lang"><input data-bible-lang="${esc(o.id)}" value="${esc(o.lang)}" list="bibleLangs" maxlength="30" autocomplete="off" aria-label="Language of ${esc(o.abbr)}" ${ro ? 'disabled' : ''}></td>
         <td class="b-act">${o.builtin || !b || !b.file ? '<span class="muted">Built in</span>' : `<button type="button" class="btn sm ghost danger" data-bible-del="${esc(o.id)}" ${ro ? 'disabled' : ''}>Remove</button>`}</td>
       </tr>`;
@@ -2644,7 +2710,7 @@
     if (src && prev.getAttribute('src') !== src) prev.src = src;
     if (!src) prev.removeAttribute('src');
     $('#setLogoClear').hidden = !src;
-    $('#setLogoNote').textContent = src ? '' : 'No logo picked yet: the top left shows WorshipLink, and the Logo button shows the church name. Pick the church’s logo once here; every device gets it.';
+    $('#setLogoNote').textContent = src ? '' : 'No logo picked yet: the top left shows HymnShip, and the Logo button shows the church name. Pick the church’s logo once here; every device gets it.';
   }
   function fillSettings() {
     const s = S.settings, at = document.activeElement, typed = at && at.type === 'number' ? at.value : null;
@@ -2663,11 +2729,11 @@
   }
   function applySettings() {
     const s = S.settings;
-    $('#brandName').textContent = $('#brandName').title = churchLabel(s) || 'WorshipLink';
+    $('#brandName').textContent = $('#brandName').title = churchLabel(s) || 'HymnShip';
     const logo = CMOutput.logoSrc(s);
     $('#brandLogo').hidden = !logo; $('#brandIcon').style.display = logo ? 'none' : '';   // (an <svg> has no .hidden)
     if (logo && $('#brandLogo').getAttribute('src') !== logo) $('#brandLogo').src = logo;
-    document.title = churchLabel(s) ? churchLabel(s) + ' — WorshipLink' : 'WorshipLink';
+    document.title = churchLabel(s) ? churchLabel(s) + ' — HymnShip' : 'HymnShip';
     document.documentElement.style.setProperty('--lib-h', s.libHeight + '%');
     if (S.preview) S.preview.slides = buildSlides(S.preview.item);
     if (S.live && S.live.item.type !== 'notes') {
@@ -2718,7 +2784,9 @@
       if (!changedHere().length) S.settingsUnsaved = false;   // (what was changed during the save has a turn of its own)
     } catch (e) {
       S.settingsAgain = !!e && (e.name === 'OfflineError' || e.name === 'AuthError');
-      toast(`Could not save the slide style ${libTo()}: ` + e.message, 'warn');
+      // HymnShip 1.0.0: Offline mode, the disk was full (or away): once more every half minute, until it is saved
+      if (offlineMode()) { clearTimeout(S.settingsTimer); S.settingsTimer = setTimeout(() => { if (S.settingsUnsaved) settingsWrite(); }, 30000); }
+      toast(`Could not save the settings ${libTo()}: ` + e.message, 'warn', 'setsave');
     }
   }, 600);
   const saveSettings = () => { if (editable()) S.settingsUnsaved = true; settingsWrite(); };
@@ -2764,8 +2832,8 @@
     $('#setLogoClear').onclick = () => { S.settings.logoImage = ''; $('#setLogo').value = ''; saveSettings(); applySettings(); fillLogo(); };
 
     $('#setBackup').onclick = () => {
-      const data = { app: 'worshiplink', version: 1, songs: S.songs.map(({ _t, _l, ...p }) => p), schedule: S.schedule, settings: S.settings };
-      download(`worshiplink-backup-${localDate()}.json`, new Blob([JSON.stringify(data)], { type: 'application/json' }));
+      const data = { app: 'hymnship', version: 1, songs: S.songs.map(({ _t, _l, ...p }) => p), schedule: S.schedule, settings: S.settings };
+      download(`hymnship-backup-${localDate()}.json`, new Blob([JSON.stringify(data)], { type: 'application/json' }));
     };
     $('#setRestore').onclick = () => { $('#fileBackup').value = ''; $('#fileBackup').click(); };
     $('#fileBackup').addEventListener('change', async e => {
@@ -2775,7 +2843,7 @@
         // only whole songs are taken from one that is
         let data = null;
         try { data = JSON.parse(await f.text()); } catch (err) { /* not JSON: not a backup */ }
-        if (!data || typeof data.app !== 'string' || !Array.isArray(data.songs)) throw new Error('“' + f.name + '” is not a WorshipLink backup (a file from Settings → Download backup)');
+        if (!data || typeof data.app !== 'string' || !Array.isArray(data.songs)) throw new Error('“' + f.name + '” is not a HymnShip backup (a file from Settings → Download backup)');
         data.songs = data.songs.filter(sg => sg && typeof sg === 'object' && typeof sg.title === 'string' && sg.title.trim() && Array.isArray(sg.sections))
           .map(sg => ({ ...sg, sections: sg.sections.filter(x => x && typeof x === 'object' && Array.isArray(x.lines)).map(x => ({ label: String(x.label || ''), lines: x.lines.map(String) })) }));
         if (!canEdit()) return;
@@ -2788,7 +2856,7 @@
       } catch (err) { toast('Could not restore: ' + err.message, 'warn'); }
     });
     $('#setDeleteSongs').onclick = async () => {
-      if (S.folder) { toast(S.cloud || offlineMode() ? 'To delete every song, delete them in the song list yourself, so it is a deliberate choice.' : `To delete every song, delete them in Google Drive (${CMDrive.rootName || 'WorshipLink'}/Songs) yourself, so it is a deliberate choice.`, 'warn'); return; }
+      if (S.folder) { toast(S.cloud || offlineMode() ? 'To delete every song, delete them in the song list yourself, so it is a deliberate choice.' : `To delete every song, delete them in Google Drive (${CMDrive.rootName || 'HymnShip'}/Songs) yourself, so it is a deliberate choice.`, 'warn'); return; }
       if (!S.songs.length || !(await confirmTyped('Delete all songs', `Delete all ${S.songs.length} songs from this browser? Consider “Export all” first.`, 'Delete'))) return;
       await CMStore.clear('songs');
       S.songs = []; S.songMap.clear();
@@ -2827,7 +2895,7 @@
     else if (r.failed && r.failed.length) toast(`${r.failed.length} songs could not be saved — first: ${r.failed[0]}. Import the same files again to retry.`, 'warn');
   }
 
-  /* ================= 1.4.3: Import songs from WorshipLink or another program =================
+  /* ================= 1.4.3: Import songs from HymnShip or another program =================
      Import… (Songs tab) opens a window: drop files or a folder there, or choose them. CMSongImport reads them on this
      computer (nothing is uploaded), and the songs are shown to be checked before anything is saved. Each has an
      action: New or Cancel when the library doesn't have it; Keep existing or Keep both (a second song, "(2)" after its
@@ -2998,7 +3066,7 @@
      A song counts once a day (as CCLI counts it) when its words are on the Main Screen (and the TVs that follow it);
      the Preview doesn't count, and neither do Black, Logo and Clear. Each computer keeps what it showed in a small
      file of its own for each month, in the library's Reports folder ("Song usage 2026-12 (k3x9q2).json"): every
-     computer adds to the same report, two computers never write the same file, and older versions of WorshipLink
+     computer adds to the same report, two computers never write the same file, and older versions of HymnShip
      (which don't know the folder) aren't affected. The report puts the files together, so a song shown on two
      computers on one day still counts once. Without a library (nothing signed in) it stays in this browser.
      "On the live stream": the days its words were on the stream too (the stream window or a lower-third link open,
@@ -3070,7 +3138,7 @@
           try {
             if ((await LIB().listReports()).some(f => f.name === usageFile(m))) {
               const old = await LIB().readReport(usageFile(m));
-              if (old && old.app === 'worshiplink-usage' && old.days && typeof old.days === 'object' && !Array.isArray(old.days)) {
+              if (isKind(old, 'usage') && old.days && typeof old.days === 'object' && !Array.isArray(old.days)) {
                 for (const [day, songs] of Object.entries(old.days)) {
                   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !songs || typeof songs !== 'object') continue;
                   const d = rec.days[day] || (rec.days[day] = {});
@@ -3113,7 +3181,7 @@
             const f = want[next++], c = USAGE.cache.get(f.name);
             let data = c && c.mtime === f.mtime ? c.data : null;
             if (!data) { try { data = await LIB().readReport(f.name); USAGE.cache.set(f.name, { mtime: f.mtime, data }); } catch (e) { if (e && (e.name === 'AuthError' || e.name === 'OfflineError')) throw e; continue; } }
-            if (data && data.app === 'worshiplink-usage' && data.days && typeof data.days === 'object' && !Array.isArray(data.days)) out.set(f.name, data.days);
+            if (isKind(data, 'usage') && data.days && typeof data.days === 'object' && !Array.isArray(data.days)) out.set(f.name, data.days);
           }
         }));
       } catch (e) { toast(`Could not read the song reports ${libIn()}: ${e.message}. Showing this computer’s songs only.`, 'warn', 'report', 8000); }
@@ -3260,7 +3328,7 @@
     }
     const { songs, bibles, backgrounds, schedules, custom, videos } = by;
     if (!songs.length && !bibles.length && !backgrounds.length && !schedules.length && !custom.length) {
-      toast('No Songs, Bibles or Backgrounds folder found there. Choose the folder that contains them (for example “WorshipLink Starter Library”).', 'warn', 'libimport', 9000);
+      toast('No Songs, Bibles or Backgrounds folder found there. Choose the folder that contains them (for example “HymnShip Starter Library”).', 'warn', 'libimport', 9000);
       return report;
     }
     if (!quiet && !confirm(`Import ${libInto()}: ${songs.length} songs, ${bibles.length} Bibles, ${backgrounds.length} backgrounds${schedules.length ? `, ${schedules.length} schedules` : ''}${custom.length ? `, ${custom.length} presentations` : ''}?\n\nSongs that are already there are updated; Bibles and backgrounds that are already there are kept.`)) return report;
@@ -3871,10 +3939,10 @@
      Replace or Keep both when it does (a song with the same title and artist; the same presentation, or one of the
      same name; a video is the same file when it has the same name). Then the schedule is saved under its own name,
      never over another one ("(2)" when the name is taken), and opened. */
-  const SX_README = 'A WorshipLink schedule, with the songs, presentations and videos it uses.\r\n\r\n'
-    + 'To open it on another computer: in WorshipLink, Schedule → Import…, then choose this zip file (no need to unzip it).\r\n'
+  const SX_README = 'A HymnShip schedule, with the songs, presentations and videos it uses.\r\n\r\n'
+    + 'To open it on another computer: in HymnShip, Schedule → Import…, then choose this zip file (no need to unzip it).\r\n'
     + 'The Bibles are not in it: the other computer uses its own, and Import says if one is missing there.\r\n';
-  const SX_INFO = 'WorshipLink export.json';
+  const SX_INFO = 'HymnShip export.json', SX_INFOS = [SX_INFO, 'WorshipLink export.json'];   // (the second: from 1.0.6 or older)
   const videoMime = n => /\.webm$/i.test(n) ? 'video/webm' : /\.mov$/i.test(n) ? 'video/quicktime' : 'video/mp4';
   async function videoBlob(name) {
     const v = await CMStore.getKV('video:' + name, null);
@@ -3936,7 +4004,7 @@
     if (u.missing.length) { html += grp('Not found in the library', u.missing.length, '(left out)'); for (const m of u.missing) html += row(m, '', ''); }
     $('#sxTable').innerHTML = html + '</tbody>';
     $('#sxLead').innerHTML = `<b>${esc(name)}</b> and everything it uses go into one zip file. Copy it to the other computer (a USB stick, an e-mail, a shared folder) and open it there with <b>Import…</b>.`;
-    $('#sxSize').textContent = `${cleanName(name) || 'Schedule'}.worshiplink.zip · about ${fmtSize(total)}`;
+    $('#sxSize').textContent = `${cleanName(name) || 'Schedule'}.hymnship.zip · about ${fmtSize(total)}`;
     $('#sxGo').disabled = false;
     $('#schedExportDialog').showModal();
   }
@@ -3947,7 +4015,7 @@
     const { name, u } = SX, btn = $('#sxGo');
     btn.disabled = true;
     // 1.5.0: a progress card: the videos (from Google Drive if this computer has no copy), then the zip; Cancel stops it
-    const zipName = `${cleanName(name) || 'Schedule'}.worshiplink.zip`;
+    const zipName = `${cleanName(name) || 'Schedule'}.hymnship.zip`;
     const job = startJob({ title: `Making “${zipName}”`, label: 'Schedule zip', cancel: true, steps: u.videos.size ? ['Get the videos', 'Make the zip'] : [] });
     try {
       const files = [], used = new Set();
@@ -3973,7 +4041,7 @@
       if (u.videos.size) job.step(1);
       const bibles = {};
       for (const b of u.bibles.values()) bibles[b.id] = b.abbr;
-      files.push({ name: SX_INFO, data: JSON.stringify({ app: 'worshiplink-schedule-export', version: 1, schedule: name, made: Date.now(), bibles }, null, 1) });
+      files.push({ name: SX_INFO, data: JSON.stringify({ app: 'hymnship-schedule-export', version: 1, schedule: name, made: Date.now(), bibles }, null, 1) });
       files.push({ name: 'READ ME.txt', data: SX_README });
       const blob = await CMZip.writeZipBlob(files, (d, t) => { job.set({ detail: '', bytes: d, totalBytes: t }); job.check(); });
       job.check();
@@ -4000,7 +4068,7 @@
     let data = null, info = {};
     try { data = JSON.parse(CMZip.decodeText(await sched.bytes())); } catch (e) { /* below */ }
     if (!isKind(data, 'schedule')) { bad('its schedule is damaged.'); return; }
-    const ie = zip.find(e => e.name === SX_INFO);
+    const ie = zip.find(e => SX_INFOS.includes(e.name));
     if (ie) { try { info = JSON.parse(CMZip.decodeText(await ie.bytes())) || {}; } catch (e) { /* not needed */ } }
     const zsongs = new Map(), zcustom = new Map(), zvideos = new Map();
     for (const e of zip.filter(x => /^Songs\/[^/]+\.txt$/i.test(x.name))) {
@@ -4022,7 +4090,7 @@
     for (const e of zip) if (/^Videos\/[^/\\:*?"<>|\u0000-\u001f]{1,200}$/.test(e.name) && !/^\.|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(e.name.slice(7))) zvideos.set(e.name.slice(7), e);
     const items = normalizeItems(data.items);
     const libSongs = new Map(S.songs.map(s => [CMSongs.key(s), s]));
-    const R = { file, name: cleanName(data.name || info.schedule || file.name.replace(/(\.worshiplink)?\.zip$/i, '')) || 'Schedule', items, songs: [], customs: [], videos: [], bibles: [], lib: inFolder() };
+    const R = { file, name: cleanName(data.name || info.schedule || file.name.replace(/(\.(?:hymnship|worshiplink))?\.zip$/i, '')) || 'Schedule', items, songs: [], customs: [], videos: [], bibles: [], lib: inFolder() };
     const seenSong = new Set(), seenCustom = new Set();
     for (const it of items) {
       if (it.type === 'song') {
@@ -5476,7 +5544,7 @@
     $('#songSearch').addEventListener('keydown', e => {
       if (e.key === 'Enter') { const r = $('#songList .song-row'); if (r) setPreview(songItem(r.dataset.id)); }
     });
-    $('#songImport').onclick = () => openSongImport();   // 1.4.3: the Import songs window (WorshipLink and other programs)
+    $('#songImport').onclick = () => openSongImport();   // 1.4.3: the Import songs window (HymnShip and other programs)
     $('#impFiles').onclick = () => { $('#fileImpFiles').value = ''; $('#fileImpFiles').click(); };
     $('#impFolder').onclick = () => { $('#fileImpFolder').value = ''; $('#fileImpFolder').click(); };
     $('#fileImpFiles').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) readImport(f.map(x => ({ file: x, path: x.name }))); });
@@ -5731,7 +5799,7 @@
       const imgs = files.filter(f => /^image\//.test(f.type));
       if (imgs.length) { importBackgrounds(imgs); switchTab('bg'); }
       // 1.4.3: a schedule zip from Export… opens Import schedule; song files, folders and Bibles the Import songs window
-      if (files.length === 1 && /\.worshiplink\.zip$/i.test(files[0].name)) { openSchedImport(files[0]); return; }
+      if (files.length === 1 && /\.(?:hymnship|worshiplink)\.zip$/i.test(files[0].name)) { openSchedImport(files[0]); return; }
       if (files.length > imgs.length) items.then(list => { const rest = list.filter(x => !/^image\//.test(x.file.type)); if (rest.length) openSongImport(rest); });
     });
 
@@ -5858,9 +5926,9 @@
   }
 
   /* ---------- 1.2.0: the weekly backup (Settings → Library → Weekly backup) ----------
-     Google Drive: "WorshipLink Restore" next to the library folder, copied by Google Drive itself (CMDrive.backupNow) —
+     Google Drive: "HymnShip Restore" next to the library folder, copied by Google Drive itself (CMDrive.backupNow) —
      by whichever device finds it more than a week old (checked after a sync, then every 6 hours). The desktop app also
-     keeps one on this computer: Documents ▸ WorshipLink Restore, copied from the library folder here. Restore… needs the
+     keeps one on this computer: Documents ▸ HymnShip Restore, copied from the library folder here. Restore… needs the
      word "restore" typed; what it replaces goes to the Google Drive bin (Online) or is replaced in the folder (Offline). */
   const WEEK = 7 * 24 * 3600e3;
   const driveUsable = () => !offlineMode() && !!S.folder && S.folder.status === 'connected' && !S.folder.offline && !S.folder.noConn;
@@ -5872,7 +5940,7 @@
     if (!db) return;
     S.backup = S.backup || {};
     let own = null;
-    const job = () => getJob ? getJob() : own || (own = startJob({ title: 'Weekly backup on this computer', sub: 'To Documents ▸ WorshipLink Restore', hidden: true, label: 'Backup',
+    const job = () => getJob ? getJob() : own || (own = startJob({ title: 'Weekly backup on this computer', sub: 'To Documents ▸ HymnShip Restore', hidden: true, label: 'Backup',
       cancel: () => { db.cancel && db.cancel().catch(() => {}); } }));
     const off = db.onProgress ? db.onProgress(p => { if (p && p.total) job().set(p); }) : null;
     try {
@@ -5896,7 +5964,7 @@
     let job = null;
     const getJob = peek => job || peek ? job : (job = startJob({
       title: force ? 'Backing up the library' : 'Weekly backup', label: 'Backup',
-      sub: [onDrive ? (S.cloud ? 'In Cloudflare' : 'To WorshipLink Restore in Google Drive') : '', onPc ? `${onDrive ? 'and' : 'To'} Documents ▸ WorshipLink Restore on this computer` : ''].filter(Boolean).join(', '),
+      sub: [onDrive ? (S.cloud ? 'In Cloudflare' : 'To HymnShip Restore in Google Drive') : '', onPc ? `${onDrive ? 'and' : 'To'} Documents ▸ HymnShip Restore on this computer` : ''].filter(Boolean).join(', '),
       steps: onDrive && onPc ? [S.cloud ? 'Back up in Cloudflare' : 'Copy to Google Drive', 'Copy to this computer'] : [], hidden: !force,
       cancel: () => { if (db && db.cancel) db.cancel().catch(() => {}); } }));
     if (force) getJob().set({ detail: 'Listing the library’s files…' });
@@ -5905,7 +5973,7 @@
       if (onDrive) {
         try {
           let info = await CMDrive.backupInfo();
-          if (force || !info.made || Date.now() - info.made >= WEEK) {
+          if (force || !info.made || Math.abs(Date.now() - info.made) >= WEEK) {
             const j = getJob();
             const r = await CMDrive.backupNow(desk() ? 'desktop app' : 'website', { progress: p => j.set({ ...p, detail: '' }), check: () => j.check() });
             if (r.busy) busy = true; else { info = { ...info, ...r }; madeDrive = r; }
@@ -5918,7 +5986,7 @@
       await localBackupCheck(force, getJob);
       const madePc = S.backup.local && S.backup.local.made && S.backup.local.made !== before ? S.backup.local : null;
       const err = S.backup.driveErr || S.backup.localErr;
-      const where = [madeDrive ? `${S.cloud ? 'in Cloudflare' : 'to WorshipLink Restore in Google Drive'} (${jobNum(madeDrive.files)} files)` : '', madePc ? `to Documents ▸ WorshipLink Restore on this computer (${jobNum(madePc.files)} files)` : ''].filter(Boolean);
+      const where = [madeDrive ? `${S.cloud ? 'in Cloudflare' : 'to HymnShip Restore in Google Drive'} (${jobNum(madeDrive.files)} files)` : '', madePc ? `to Documents ▸ HymnShip Restore on this computer (${jobNum(madePc.files)} files)` : ''].filter(Boolean);
       const again = { retry: () => backupCheck(true), retryLabel: 'Back up again' };
       if (!force) { if (job) job.end(); }
       else if (err && !where.length) job.fail(`${err}. The last complete backup is kept.`, { title: 'The backup stopped', ...again });
@@ -5945,7 +6013,7 @@
     const line = (icon, where, i, act, err) => `<div class="backup-line">${icon} <b>${where}</b> <span class="muted">${when(i)}</span>${err ? ` <span class="warn">${esc(err)}</span>` : ''}
         <button type="button" class="btn sm ghost" data-folder="${act}"${i && i.made && (on || offlineMode()) ? '' : ' disabled'}>Restore…</button></div>`;
     return `<div class="lib-option mode-box" id="backupBox"><b>Weekly backup</b>
-        <span class="hint">A last resort if something goes wrong. Once a week WorshipLink copies the whole library${on ? (S.cloud ? ' in <b>Cloudflare</b>' : ' to <b>WorshipLink Restore</b> in Google Drive') : ''}${db ? `${on ? ', and' : ''} to <b>Documents ▸ WorshipLink Restore</b> on this computer` : ''}. <b>Restore</b> puts the library back as it was then${offlineMode() ? ' (on this computer: Offline mode)' : ', on every device'}.</span>
+        <span class="hint">A last resort if something goes wrong. Once a week HymnShip copies the whole library${on ? (S.cloud ? ' in <b>Cloudflare</b>' : ' to <b>HymnShip Restore</b> in Google Drive') : ''}${db ? `${on ? ', and' : ''} to <b>Documents ▸ HymnShip Restore</b> on this computer` : ''}. <b>Restore</b> puts the library back as it was then${offlineMode() ? ' (on this computer: Offline mode)' : ', on every device'}.</span>
         ${on ? line('☁', S.cloud ? 'In Cloudflare' : 'Google Drive', b.drive, 'restore', b.driveErr) : ''}
         ${db ? line('💻', 'This computer', b.local, 'restorelocal', b.localErr) : ''}
         <div class="btn-row"><button type="button" class="btn sm" data-folder="backupnow"${S.backupRun ? ' disabled' : ''}>${S.backupRun ? 'Backing up…' : 'Back up now'}</button>${db ? '<button type="button" class="btn sm ghost" data-folder="backupopen">Open the backup folder</button>' : ''}</div></div>`;
@@ -5961,7 +6029,7 @@
     // 1.5.0: a progress card: how many files and MB are back, and about how long is left (no Cancel: a restore can't
     // be stopped halfway). If it stops, the card stays, with Restore again.
     const job = startJob({ title: 'Restoring the library', sub: `From ${where}, made ${fmtDate(b.made)}`, label: 'Restore',
-      note: 'Keep WorshipLink open until it’s done. A restore can’t be stopped halfway.' });
+      note: 'Keep HymnShip open until it’s done. A restore can’t be stopped halfway.' });
     job.set({ detail: which === 'drive' ? 'Working out what to put back…' : 'Reading the backup on this computer…' });
     try {
       const tell = p => job.set({ ...p, detail: '' });
@@ -6047,11 +6115,11 @@
       const site = location.origin, mine = c && c.site === site ? c : null;
       let h = null;
       try { h = await withLimit(CMDrive.cloudHello(site, mine && mine.token), 6000); } catch (e) { h = null; }
-      if (h && h.app === 'WorshipLink' && h.db && (mine || !cloudUnused(h))) { S.cloud = { site, token: mine ? mine.token : '', device: mine ? mine.device : '' }; S.cloudHello = h; }
+      if (ourServer(h) && h.db && (mine || !cloudUnused(h))) { S.cloud = { site, token: mine ? mine.token : '', device: mine ? mine.device : '' }; S.cloudHello = h; }
       else if (!h && mine) S.cloud = { ...mine };   // no answer now: it was on Cloudflare before (its saved copy is used)
       else {
         if (mine) cloudKeep(null);
-        if (!googleSet()) S.cloudMissing = { site, server: !!(h && h.app === 'WorshipLink' && h.version) };
+        if (!googleSet()) S.cloudMissing = { site, server: !!(ourServer(h) && h.version) };
         return false;
       }
       S.cloud.web = true;
@@ -6074,13 +6142,26 @@
     f.readonly = !c.token;
     S.folder = f;
   }
+  // HymnShip 1.0.0: the church renamed its website from worshiplink.… to hymnship.… (its Worker on Cloudflare; the database stays). The old address is
+  // gone, so a desktop computer that knows it looks at the new one, in the same Cloudflare account. It moves along only when that website knows this
+  // computer's key: then it is the same library, and nobody has to type anything
+  async function siteRenamed() {
+    const m = /^https:\/\/worshiplink(\.[a-z0-9-]+\.workers\.dev)$/i.exec((S.cloud && S.cloud.site) || '');
+    if (!m || !desk() || !S.cloud.token || !navigator.onLine) return null;
+    const c = S.cloud, site = 'https://hymnship' + m[1]; let h = null;
+    try { h = await CMDrive.cloudHello(site, c.token); } catch (e) { return null; }
+    if (!ourServer(h) || !h.db || !h.signedIn || S.cloud !== c) return null;
+    c.site = site; cloudKeep(c); CMDrive.setCloud(c); S.cloudDevices = null;
+    toast(`The church website has a new address: ${cloudHost(site)}. This computer uses it from now on.`, '', 'clmoved', 15000);
+    return h;
+  }
   async function cloudConnect(quiet, ask) {
     let h = null;
     try { h = await CMDrive.cloudHello(S.cloud.site, S.cloud.token); }
-    catch (e) { if (e.name !== 'OfflineError' && !quiet) toast(`Cloudflare: ${e.message}`, 'warn', 'cloud', 8000); }
+    catch (e) { h = await siteRenamed(); if (!h && e.name !== 'OfflineError' && !quiet) toast(`Cloudflare: ${e.message}`, 'warn', 'cloud', 8000); }
     cloudState(h); renderFolderStatus();
     if (S.folder.notReady) {
-      if (!quiet || ask) toast(desk() ? 'The library on Cloudflare has no password yet: Settings → Library → Set up syncing…' : 'This website’s library isn’t set up yet: on the church computer, WorshipLink desktop app → Settings → Library → Set up syncing… → Cloudflare.', 'warn', 'cloud', 12000);
+      if (!quiet || ask) toast(desk() ? 'The library on Cloudflare has no password yet: Settings → Library → Set up syncing…' : 'This website’s library isn’t set up yet: on the church computer, HymnShip desktop app → Settings → Library → Set up syncing… → Cloudflare.', 'warn', 'cloud', 12000);
       return;
     }
     if (S.folder.status === 'signedout') { if (ask || !quiet) openCloudPassword(); return; }
@@ -6174,10 +6255,10 @@
           <label class="cloud-radio"><input type="radio" name="cloudMode" value="closed"${f.mode === 'closed' ? ' checked' : ''}><span><b>Closed</b><span class="hint">The password is needed to open the library at all. Choose this if the song words, schedules or notes shouldn’t be seen by anyone who finds the website address.</span></span></label></div>`;
       if (!d) cloudDevicesLoad();
     }
-    if (!desk()) html += `<p class="hint">Where the library is kept is chosen on the WorshipLink desktop app (Settings → Library). Phones used as remotes and TVs join with Connect, without the password.</p>`;
+    if (!desk()) html += `<p class="hint">Where the library is kept is chosen on the HymnShip desktop app (Settings → Library). Phones used as remotes and TVs join with Connect, without the password.</p>`;
     else {
       html += `<div class="lib-option mode-box"><b>Where the library is kept</b>
-          <span class="hint">Set up syncing… chooses between Cloudflare and Google Drive. Cloudflare can also take the library back to any moment in the last 7 days, from your Cloudflare account (D1 → worshiplink → Time Travel).</span>
+          <span class="hint">Set up syncing… chooses between Cloudflare and Google Drive. Cloudflare can also take the library back to any moment in the last 7 days, from your Cloudflare account (D1 → the library’s database → Time Travel).</span>
           <div class="btn-row"><button type="button" class="btn sm" data-folder="wizard">Set up syncing…</button>${signed ? '<button type="button" class="btn sm ghost" data-folder="cloudout">Sign out of this computer</button>' : ''}</div></div>
         <div class="lib-option mode-box x-expert"><b>Mode: Online</b>
           <span class="hint">Offline mode lets this computer change its own copy of the library without Cloudflare (in the library folder on this computer). Changes made in Offline mode stay on this computer, and are wiped when it switches back to Online.</span>
@@ -6263,15 +6344,15 @@
       const tick = (on, n, t, sub, cls) => `<li class="${on ? 'done' : cls || ''}"><span class="cloud-n">${on ? '✓' : n}</span><span><b>${t}</b><span class="hint">${sub}</span></span></li>`;
       const git = cloudHow() === 'git';
       const copyBtn = t => `<button type="button" class="btn sm ghost" data-cl="copy" data-v="${t}">Copy</button>`;
-      html = `<label>Website name<span class="cloud-site"><input id="clSite" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="worshiplink.hillside.workers.dev" value="${site}">${btn('check', 'Check', 'sm')}</span></label>`;
+      html = `<label>Website name<span class="cloud-site"><input id="clSite" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="hymnship.hillside.workers.dev" value="${site}">${btn('check', 'Check', 'sm')}</span></label>`;
       if (!ready) {
         html += `${h && h.db ? '' : `<div class="ref-mode cloud-how" role="group" aria-label="How the website goes online">${[['git', 'From GitHub (easiest)'], ['upload', 'Upload the files']].map(([k, t]) => `<button type="button" data-cl="how" data-v="${k}" class="${git === (k === 'git') ? 'on' : ''}" aria-pressed="${git === (k === 'git')}">${t}</button>`).join('')}</div>`}
           <ol class="cloud-steps${h && h.db ? ' all-done' : ''}">
-          ${tick(h && h.app, 1, 'Put the website online', h && h.app ? `${site} · the WorshipLink website is there` : git
+          ${tick(h && h.app, 1, 'Put the website online', h && h.app ? `${site} · the HymnShip website is there` : git
             ? `<button type="button" class="btn sm ghost" data-cl="zip">Save the website zip</button> and unzip it. On github.com, make a <b>New repository</b> and upload everything in that folder, with <b>wrangler.jsonc</b> and <b>.assetsignore</b>. Then Cloudflare → Workers &amp; Pages → Create application → <b>From Git repository</b> → the repository → <b>Save and Deploy</b>.`
             : `<button type="button" class="btn sm ghost" data-cl="zip">Save the website zip</button> then Cloudflare → Workers &amp; Pages → Create application → the link to <b>Pages</b> (Get started) → <b>Drag and drop your files</b> → the zip. Not <i>Upload your static files</i>: that can’t hold the library.`)}
-          ${git ? tick(h && h.db, 2, 'Make the library’s database', 'Cloudflare does this by itself (the website’s wrangler.jsonc)', 'auto') : tick(h && h.db, 2, 'Make the library’s database', `Cloudflare → Storage & databases → D1 → Create, named <b>worshiplink</b> ${copyBtn('worshiplink')}`)}
-          ${git ? tick(h && h.db, 3, 'Link it to the website', 'Cloudflare does this by itself', 'auto') : tick(h && h.db, 3, 'Link it to the website', `Your website → Settings → Bindings → D1 database: <b>LIBRARY</b> ${copyBtn('LIBRARY')} → worshiplink, then upload the website again`)}
+          ${git ? tick(h && h.db, 2, 'Make the library’s database', 'Cloudflare does this by itself (the website’s wrangler.jsonc)', 'auto') : tick(h && h.db, 2, 'Make the library’s database', `Cloudflare → Storage & databases → D1 → Create, named <b>hymnship</b> ${copyBtn('hymnship')}`)}
+          ${git ? tick(h && h.db, 3, 'Link it to the website', 'Cloudflare does this by itself', 'auto') : tick(h && h.db, 3, 'Link it to the website', `Your website → Settings → Bindings → D1 database: <b>LIBRARY</b> ${copyBtn('LIBRARY')} → hymnship, then upload the website again`)}
           ${tick(false, 4, 'Choose the church password', 'It is needed to make changes. Without it, computers and the website open the library read-only.')}</ol>
           ${h && h.db ? '' : `<div class="btn-row">${btn('dash', 'Open Cloudflare', 'sm')}</div>`}`;
       }
@@ -6324,30 +6405,40 @@
   }
   async function cloudCheck() {
     const i = $('#clSite'); if (i) CL.site = siteShown(i.value);
-    if (!CL.site) { CL.msg = { html: 'Type the website’s name, for example hillside-worship.pages.dev' }; renderCloud(); return; }
+    if (!CL.site) { CL.msg = { html: 'Type the website’s name, for example hymnship.hillside.workers.dev' }; renderCloud(); return; }
     CL.busy = 'check'; CL.msg = null; renderCloud();
-    try { CL.hello = await CMDrive.cloudHello(CL.site); lsSet('cm-cloud-site', CMDrive.siteUrl(CL.site)); }
+    // (HymnShip 1.0.0: what is typed meanwhile stays, and an answer for a name that isn't in the box any more is dropped)
+    const asked = CL.site, mine = CL.asked = (CL.asked || 0) + 1;
+    const typed = () => { const box = $('#clSite'), v = box ? siteShown(box.value) : asked; return mine !== CL.asked || CL.view !== 'site' ? null : v; };
+    const dropped = () => {
+      const v = typed();
+      if (v === asked) return false;
+      if (v !== null) { Object.assign(CL, { site: v, hello: null, msg: null, busy: false }); renderCloud(); }
+      return true;
+    };
+    try { const h = await CMDrive.cloudHello(asked); if (dropped()) return; CL.hello = h; lsSet('cm-cloud-site', CMDrive.siteUrl(asked)); }
     catch (e) {
+      if (dropped()) return;
       CL.hello = null;
-      const none = e.status === 404 || /No WorshipLink/.test(e.message) || (e.name === 'OfflineError' && navigator.onLine);
-      // A WorshipLink website without the library server (a Worker made from static files, another host, or one from before
+      const none = e.status === 404 || /No HymnShip/.test(e.message) || (e.name === 'OfflineError' && navigator.onLine);
+      // A HymnShip website without the library server (a Worker made from static files, another host, or one from before
       // 1.5.0) doesn't answer here; the desktop app asks it for its version itself (from the main process: no CORS)
       let plain = '';
-      if (none && desk() && desk().checkSite) { try { plain = ((await desk().checkSite(CMDrive.siteUrl(CL.site))) || {}).version || ''; } catch (x) { /* nothing there */ } }
-      CL.msg = { html: plain ? `WorshipLink ${esc(plain)} answers at ${esc(CL.site)}, but without the library server, so a database can’t be linked to it: ${plain !== window.CM_VERSION ? 'it is a WorshipLink website from before the library on Cloudflare (or another version)' : 'it was made with <i>Upload your static files</i>, a <b>Worker</b> from the website’s files alone (or it is on another host)'}. ${workerFix()}`
-        : none ? `No WorshipLink website answers at ${esc(CL.site)} yet. Check the name, and that Cloudflare has finished (its Deployments). It must be the WorshipLink ${esc(window.CM_VERSION)} website: a <b>Worker</b> from GitHub, or a <b>Pages</b> project.` : esc(jobWhy(e)) };
+      if (none && desk() && desk().checkSite) { try { plain = ((await desk().checkSite(CMDrive.siteUrl(asked))) || {}).version || ''; } catch (x) { /* nothing there */ } if (dropped()) return; }
+      CL.msg = { html: plain ? `${esc(named(plain))} answers at ${esc(CL.site)}, but without the library server, so a database can’t be linked to it: ${plain !== window.CM_VERSION ? 'it is a HymnShip website from before the library on Cloudflare (or another version)' : 'it was made with <i>Upload your static files</i>, a <b>Worker</b> from the website’s files alone (or it is on another host)'}. ${workerFix()}`
+        : none ? `No HymnShip website answers at ${esc(CL.site)} yet. Check the name, and that Cloudflare has finished (its Deployments). It must be the HymnShip ${esc(window.CM_VERSION)} website: a <b>Worker</b> from GitHub, or a <b>Pages</b> project.` : esc(jobWhy(e)) };
     }
     // (no version: the plain file api/hello answered — the website has no library server: a Worker made from static files, or another host)
-    if (CL.hello && CL.hello.app === 'WorshipLink' && !CL.hello.db) CL.msg = { html: CL.hello.version ? (cloudHow() === 'git' ? 'The website is there, but its library database isn’t linked yet. From GitHub, Cloudflare links it by itself once the repository has WorshipLink’s <b>wrangler.jsonc</b>: let its build finish (the Worker’s Deployments), then Check again. Uploaded to Pages instead? Choose <b>Upload the files</b> above for steps 2 and 3.' : 'The website is there, but its library database isn’t linked yet: steps 2 and 3, then Check again.')
-      : `This website has no library server, so a database can’t be linked to it: it was made with <i>Upload your static files</i>, a <b>Worker</b> from the website’s files alone (or it is on another host), or it is an older WorshipLink. ${workerFix()}` };
+    if (ourServer(CL.hello) && !CL.hello.db) CL.msg = { html: CL.hello.version ? (cloudHow() === 'git' ? 'The website is there, but its library database isn’t linked yet. From GitHub, Cloudflare links it by itself once the repository has HymnShip’s <b>wrangler.jsonc</b>: let its build finish (the Worker’s Deployments), then Check again. Uploaded to Pages instead? Choose <b>Upload the files</b> above for steps 2 and 3.' : 'The website is there, but its library database isn’t linked yet: steps 2 and 3, then Check again.')
+      : `This website has no library server, so a database can’t be linked to it: it was made with <i>Upload your static files</i>, a <b>Worker</b> from the website’s files alone (or it is on another host), or it is an older HymnShip. ${workerFix()}` };
     CL.busy = false; renderCloud();
   }
   // 0.0.1: what to do about a website without the library server
-  const workerFix = () => `From GitHub (Create application → From Git repository): put the WorshipLink ${esc(window.CM_VERSION)} website in the repository, with its <b>wrangler.jsonc</b> and <b>.assetsignore</b>, and Cloudflare runs the library server and links the database by itself. Or upload it to a <b>Pages</b> project (Workers &amp; Pages → Create application → the link to Pages, Get started), then steps 2 and 3.`;
+  const workerFix = () => `From GitHub (Create application → From Git repository): put the HymnShip ${esc(window.CM_VERSION)} website in the repository, with its <b>wrangler.jsonc</b> and <b>.assetsignore</b>, and Cloudflare runs the library server and links the database by itself. Or upload it to a <b>Pages</b> project (Workers &amp; Pages → Create application → the link to Pages, Get started), then steps 2 and 3.`;
   function cloudErr(e) {
     const j = e || {};
     if (e.status === 429) return `Too many wrong tries: wait ${j.wait || 10} minute${j.wait === 1 ? '' : 's'}, then try again.`;
-    if (e.status === 403 && j.left !== undefined) return j.left ? `That password isn’t right. ${j.left} more ${j.left === 1 ? 'try' : 'tries'}, then wait 10 minutes. Ask whoever set up WorshipLink for it.` : 'That password isn’t right. Wait 10 minutes, then try again.';
+    if (e.status === 403 && j.left !== undefined) return j.left ? `That password isn’t right. ${j.left} more ${j.left === 1 ? 'try' : 'tries'}, then wait 10 minutes. Ask whoever set up HymnShip for it.` : 'That password isn’t right. Wait 10 minutes, then try again.';
     return esc(jobWhy(e));
   }
   async function cloudDialogAction(a, el) {
@@ -6371,6 +6462,8 @@
       } else openSyncWizard();
       return;
     }
+    // (HymnShip 1.0.0: another name in the box than the one that was checked: that one is looked at first, never joined unseen)
+    if ((a === 'setup' || a === 'join') && $('#clSite') && siteShown($('#clSite').value) !== CL.site) { cloudCheck(); return; }
     const pw = $('#clPw') ? $('#clPw').value : '', pw2 = $('#clPw2') ? $('#clPw2').value : '';
     const remember = $('#clRemember') ? $('#clRemember').checked : true, copy = !!($('#clCopy') && $('#clCopy').checked);
     const keep1234 = a === 'setup' && !pw && !pw2 && CL.hello && CL.hello.defaultPw;   // 0.0.1: the first password for now
@@ -6422,7 +6515,7 @@
     const nOff = offlineMode() && CMLocal.offlineCount ? CMLocal.offlineCount() : 0, save = nOff && !opts.copy && desk().saveDownloadOpen;
     const fill = CMLocal.connected;
     const job = startJob({ title: 'Switching to Cloudflare', label: 'Cloudflare',
-      note: 'Keep WorshipLink open until it’s done. Each step ticks itself off; the bar is for the step that’s running.',
+      note: 'Keep HymnShip open until it’s done. Each step ticks itself off; the bar is for the step that’s running.',
       steps: [save ? { key: 'save', title: 'Save a copy of what was made here', sub: `${nOff} ${nOff === 1 ? 'file' : 'files'}, into Downloads` } : null,
         opts.copy ? { key: 'copy', title: 'Copy this computer’s library into Cloudflare', sub: cloudLibCounts() } : null,
         { key: 'open', title: 'Open the library from Cloudflare', sub: 'Every change syncs with the other computers' },
@@ -6509,10 +6602,10 @@
     const box = $('#folderBox');
     if (!box) return;
     box.innerHTML = `<div class="folder-line"><b>☁ The library on Cloudflare</b><span class="warn">● Not set up yet</span></div>
-      <p class="hint" style="margin-top:4px">${m.server ? 'This website runs WorshipLink’s library server, but its database isn’t linked yet.' : 'This website doesn’t run WorshipLink’s library server, so it has no library yet.'} It doesn’t use Google Drive: nobody signs in to Google.</p>
+      <p class="hint" style="margin-top:4px">${m.server ? 'This website runs HymnShip’s library server, but its database isn’t linked yet.' : 'This website doesn’t run HymnShip’s library server, so it has no library yet.'} It doesn’t use Google Drive: nobody signs in to Google.</p>
       <ul class="hint cloud-missing">
-        <li><b>From GitHub</b> (Create application → From Git repository): the repository needs WorshipLink’s <b>wrangler.jsonc</b> and <b>.assetsignore</b> beside index.html. Cloudflare then makes and links the database by itself, at its next build.</li>
-        <li><b>Uploaded to Pages</b>: the project → Settings → Bindings → D1 database <b>LIBRARY</b> → worshiplink, then upload the website again. (<i>Upload your static files</i> can’t hold the library.)</li>
+        <li><b>From GitHub</b> (Create application → From Git repository): the repository needs HymnShip’s <b>wrangler.jsonc</b> and <b>.assetsignore</b> beside index.html. Cloudflare then makes and links the database by itself, at its next build.</li>
+        <li><b>Uploaded to Pages</b>: the project → Settings → Bindings → D1 database <b>LIBRARY</b> → the library’s database (<b>hymnship</b>, or the name it had before), then upload the website again. (<i>Upload your static files</i> can’t hold the library.)</li>
       </ul>
       <p class="hint">Then click Check again. The library opens with the password 1234 until the church chooses its own. A church on Google Drive instead: the desktop app’s Set up syncing fills in Google’s sign-in in js/config.js.</p>
       <div class="btn-row"><button type="button" class="btn sm primary" data-folder="cfreload">Check again</button></div>`;
@@ -6543,7 +6636,7 @@
     const dc = S.deskCfg || {};
     const deskForm = (title, hint, extra) => `<div class="lib-option" id="deskSetup"><b>${title}</b>
         <span class="hint">${hint}</span>
-        <label>Website address<input id="gDeskSite" type="url" placeholder="https://worshiplink.pages.dev" autocomplete="off" value="${esc(dc.siteLocal ? dc.siteUrl || '' : '')}"></label>
+        <label>Website address<input id="gDeskSite" type="url" placeholder="https://hymnship.pages.dev" autocomplete="off" value="${esc(dc.siteLocal ? dc.siteUrl || '' : '')}"></label>
         <span class="hint">Or, without a website, the <b>Desktop app</b> client from Google Cloud:</span>
         <label>Client ID<input id="gDeskId" placeholder="1234567890-abc….apps.googleusercontent.com" autocomplete="off" value="${esc(dc.source === 'local' ? dc.clientId || '' : '')}"></label>
         <label>Client secret<input id="gDeskSecret" type="password" placeholder="GOCSPX-…" autocomplete="off"></label>
@@ -6553,8 +6646,8 @@
           <span class="hint">One library on several computers, phones and tablets: through the church website on Cloudflare (recommended), or the church’s Google Drive. Done once; each step ticks itself off. Done on another computer already? Its first step takes the website’s address.</span>
           <div class="btn-row"><button type="button" class="btn sm primary" data-folder="wizard">Set up syncing…</button></div></div>` : '';
     const deskSetupForm = desk() && !googleReady() ? '<div class="x-expert">' + deskForm('Or paste the Google setting yourself',
-          'Paste your WorshipLink website’s address: the desktop app reads the Google setting from it. Without a website, paste the client ID and secret of the <b>Desktop app</b> client from Google Cloud instead (Setup Guide → Google). Saved on this computer.') + '</div>' : '';
-    const setup = !desk() ? (googleReady() ? '' : '<p class="hint warn">Google isn’t set up for this website yet: in the WorshipLink desktop app, <b>Settings → Library → Set up syncing…</b> fills in js/config.js for you (or the WorshipLink Setup Guide, step 4).</p>')
+          'Paste your HymnShip website’s address: the desktop app reads the Google setting from it. Without a website, paste the client ID and secret of the <b>Desktop app</b> client from Google Cloud instead (Setup Guide → Google). Saved on this computer.') + '</div>' : '';
+    const setup = !desk() ? (googleReady() ? '' : '<p class="hint warn">Google isn’t set up for this website yet: in the HymnShip desktop app, <b>Settings → Library → Set up syncing…</b> fills in js/config.js for you (or the HymnShip Setup Guide, step 4).</p>')
       : !googleReady() ? wizBtn + deskSetupForm
       : `<details class="lib-details x-expert"><summary>Google client for this desktop app: ${dc.source === 'local' ? 'set on this computer' : dc.source === 'site' ? 'from the website' : 'built in'}</summary>
           ${deskForm('Change the desktop Google client', 'Only needed if the website moved or the church made a new Google Cloud project: paste the website’s new address, or the <b>Desktop app</b> client ID and secret. Saved on this computer.',
@@ -6576,10 +6669,10 @@
     }
     if (!f) {
       box.innerHTML = `<div class="folder-line"><b>☁ Google Drive</b><span class="warn">● Not signed in</span></div>
-        <p class="hint" style="margin-top:4px">Songs, Bibles, backgrounds, saved schedules and the slide style are kept in a <b>WorshipLink</b> folder in the church’s Google Drive.
+        <p class="hint" style="margin-top:4px">Songs, Bibles, backgrounds, saved schedules and the slide style are kept in a <b>HymnShip</b> folder in the church’s Google Drive.
           Every device signs in with the same Google account and keeps a copy for offline use. Changes can only be made while online, so devices never get out of step.</p>
         ${googleReady() ? '' : setup}<div class="btn-row"><button type="button" class="btn sm primary" data-folder="signin">Sign in with Google</button></div>${googleReady() ? setup : ''}
-        ${desk() && !googleReady() ? `<div class="lib-option mode-box"><b>Or use WorshipLink on this computer only</b>
+        ${desk() && !googleReady() ? `<div class="lib-option mode-box"><b>Or use HymnShip on this computer only</b>
           <span class="hint">Offline mode keeps the library in the library folder on this computer, without Google Drive.</span>
           <div class="btn-row"><button type="button" class="btn sm" data-folder="offline">Switch to Offline…</button></div></div>` : ''}`;
       return;
@@ -6627,6 +6720,17 @@
     if (S.wantBibleId && S.bibles.has(S.wantBibleId)) { S.bibleId = S.wantBibleId; S.wantBibleId = null; }
     if (!S.bibles.has(S.bibleId)) S.bibleId = 'kjv';
   }
+
+  // HymnShip 1.0.0: this device has no room left (js/store.js): the app works on from memory, and says so once
+  let toldFull = false;
+  window.addEventListener('cm-store-full', () => {
+    if (toldFull) return;
+    toldFull = true;
+    if (window.CM_BLOCKED) return;   // (said below)
+    toast(`This device’s storage is full, so nothing new can be saved on it. HymnShip works while it stays open${CMLocal.handheld ? '' : ', but notes typed now are lost when it closes'}. Free some space, then open it again.`, 'warn', 'storefull', 30000);
+  });
+
+  if (window.CM_BLOCKED) setTimeout(() => toast('This browser blocks everything a website keeps (its cookies and data), so HymnShip forgets the library and the password when it closes. Allow them for this site to keep them.', 'warn', 'blocked', 20000), 3000);
 
   // Show the saved copy straight away (works with no internet and before signing in).
   async function loadFromCaches() {
@@ -6723,7 +6827,8 @@
       if (!quiet) toast(offlineMode() ? `Library loaded from this computer: ${S.songs.length} songs` : `Library synced from ${libWord()}: ${S.songs.length} songs`);
       if (CMLocal.connected && !offlineMode()) { CMLocal.setAccount(S.folder.name); if (!S.pcFilled) setTimeout(fillPcFolder, 1500); }
     } catch (e) {
-      if (offlineMode()) toast('Could not read the library on this computer: ' + e.message, 'warn');   // nothing to do with Google
+      if (S.cloud && !offlineMode() && e.name !== 'AuthError' && await siteRenamed()) { S.folder.offline = false; setTimeout(() => cloudConnect(true), 50); }   // (HymnShip 1.0.0: the website's new address)
+      else if (offlineMode()) toast('Could not read the library on this computer: ' + e.message, 'warn');   // nothing to do with Google
       else if (e.name === 'AuthError' && S.cloud) cloudLost(e);   // 1.5.0
       else if (e.name === 'AuthError') { S.folder.status = 'signedout'; if (!quiet) toast('Sign in to Google again to sync. The saved copy is used meanwhile (read-only).', 'warn'); }
       // 17.7.6: the folder is in the Drive bin (or gone): keep this device's copy, read-only, and say so once
@@ -6892,8 +6997,17 @@
       toast('Offline mode, but the library folder on this computer can’t be found: the saved copy is shown, read-only. Switch back to Online in Settings → Library.', 'warn', 'mode', 15000);
       return;
     }
+    if (CMLocal.lost && await CMLocal.rebuild()) {
+      scheduleFound();
+      toast('The list of what is in this computer’s library was damaged, as can happen when the power goes. HymnShip made it again from the library’s files.', 'warn', 'relist', 15000);
+    }
     if (CMLocal.mode !== 'offline') CMLocal.setMode('offline').catch(() => {});
     await folderLoad(true);
+  }
+  // … and the open schedule is the one with its name in the new list
+  function scheduleFound() {
+    const m = S.schedMeta, e = m && m.id && S.scheduleName ? CMLocal.listing('schedules').get(schedFile(S.scheduleName)) : null;
+    if (e) { m.id = e.id; m.mtime = e.mtime; }
   }
   async function goOffline(opts) {
     const auto = !!(opts && opts.auto);   // 1.0.0 (public): first start with no Google set up — nothing to confirm
@@ -6905,7 +7019,7 @@
     S.switching = true; renderReadOnly();
     let note = '';
     // 1.5.0: a progress card with its steps (no Cancel: a switch isn't stopped halfway)
-    const job = startJob({ title: 'Switching to Offline', label: 'Switch to Offline', note: 'Keep WorshipLink open until it’s done.',
+    const job = startJob({ title: 'Switching to Offline', label: 'Switch to Offline', note: 'Keep HymnShip open until it’s done.',
       steps: online ? ['Copy the library onto this computer', { title: 'Open the library on this computer', sub: 'Offline mode: changes stay on this computer' }] : [] });
     try {
       if (!CMLocal.connected && !(await CMLocal.start())) throw new Error('the library folder on this computer could not be set up (Settings → Data)');
@@ -6921,8 +7035,10 @@
         try { await CMDrive.fillLocal(fillOptions('mode', job)); } finally { S.pcFilling = false; S.pcFill = null; }
         S.pcFilled = true;
         job.step(1);
+      } else if (CMLocal.lost && await CMLocal.rebuild()) {
+        note = ' (the library that was already on this computer is used)';
       } else if (!CMLocal.count && !googleReady()) {
-        note = ' (a new library on this computer)';   // 1.0.0 (public): no Google set up — WorshipLink on its own
+        note = ' (a new library on this computer)';   // 1.0.0 (public): no Google set up — HymnShip on its own
       } else if (!CMLocal.count) {
         throw new Error('there is no copy of the library on this computer yet. Connect to the internet and sign in to Google first, so it can be copied');
       } else note = noNet() || !S.cloud ? ` (the copy already on this computer is used: ${libWord()} can’t be reached now)` : ' (the copy already on this computer is used)';   // 1.0.2: read-only, but reached
@@ -6940,8 +7056,8 @@
     S.folderSig = ''; S.settingsMtime = 0; S.switching = false;
     renderFolderStatus(); renderPcFolder();
     try { await folderLoad(true); } catch (e) { job.fail(jobWhy(e) + '.', { title: 'Offline mode, but the library could not be read', plain: 'Offline mode, but the library could not be read: ' + e.message }); return; }
-    if (auto) job.done('WorshipLink is working on this computer only. To share the library with other computers and phones: Settings → Library → Set up syncing…',
-      { title: 'Offline mode', plain: 'WorshipLink is working on this computer only (Offline mode). To share the library with other computers and phones: Settings → Library → Set up syncing…', ms: 12000 });
+    if (auto) job.done('HymnShip is working on this computer only. To share the library with other computers and phones: Settings → Library → Set up syncing…',
+      { title: 'Offline mode', plain: 'HymnShip is working on this computer only (Offline mode). To share the library with other computers and phones: Settings → Library → Set up syncing…', ms: 12000 });
     else job.done(`The library folder on this computer is used${note}, and changes stay on this computer. Switching back to Online replaces them with the library ${cloudSaved() ? 'in Cloudflare' : 'in Google Drive (or copies them into it, if it is still empty)'}.`,
       { title: 'Offline mode', plain: `Offline mode${note}: the library folder on this computer is used, and changes stay on this computer. Switching back to Online replaces them with the library ${cloudSaved() ? 'in Cloudflare' : 'in Google Drive (or copies them into it, if it is still empty)'}.`, ms: 10000 });
   }
@@ -6950,7 +7066,7 @@
     if (desk() && cloudSaved()) { cloudOnline(); return; }   // 1.5.0: this computer was on Cloudflare: back onto it
     if (!googleReady()) {   // 1.2.1: Google isn't set up on this computer yet: the one-time setup comes first
       if (!expert() || !$('#deskSetup')) { openCloud('choose'); return; }   // 1.5.0 (second round): Set up syncing
-      toast('First the one-time Google setup: Set up syncing…, or paste your WorshipLink website’s address (or the client ID and secret) and click Save. Then Switch to Online.', 'warn', 'mode', 9000);
+      toast('First the one-time Google setup: Set up syncing…, or paste your HymnShip website’s address (or the client ID and secret) and click Save. Then Switch to Online.', 'warn', 'mode', 9000);
       const form = $('#deskSetup'), site = $('#gDeskSite');
       if (form) { scrollInSettings(form, true); form.classList.remove('attention'); void form.offsetWidth; form.classList.add('attention'); }
       if (site) site.focus({ preventScroll: true });
@@ -6960,14 +7076,14 @@
     const nOff = CMLocal.offlineCount ? CMLocal.offlineCount() : 0;
     const ask = { html: true, note: 'Needs the internet and the Google sign-in. If Google Drive can’t be reached, nothing is wiped and the computer stays in Offline mode.',
       box: nOff && desk().saveDownloadOpen ? { title: 'First save a copy of this computer’s library', checked: true, okLabel: 'Save the copy and switch',
-        hint: `Recommended. A zip of what was made or changed here (${nOff} ${nOff === 1 ? 'file' : 'files'}) goes to Downloads, for example <b>WorshipLink offline library ${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}.zip</b>. Unzip it and use <b>Import a library folder…</b> to bring back what you need.` } : null };
+        hint: `Recommended. A zip of what was made or changed here (${nOff} ${nOff === 1 ? 'file' : 'files'}) goes to Downloads, for example <b>HymnShip offline library ${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}.zip</b>. Unzip it and use <b>Import a library folder…</b> to bring back what you need.` } : null };
     if (!(await confirmTyped('Switch to Online',
       'This computer’s library goes back to the one in Google Drive. <b>What was changed here in Offline mode is wiped</b>: songs, schedules, presentations, Bibles, backgrounds and the slide style. (If the library in Google Drive is still empty — a new setup — this computer’s library is copied into it instead.)',
       'Online', 'Switch to Online', ask))) return;
     // 1.5.0: a progress card with the steps (no Cancel: a switch isn't stopped halfway). The library opens before it
     // is downloaded onto this computer, so it can be used meanwhile; the card stays until the download is done.
     const job = startJob({ title: 'Switching to Online', label: 'Switch to Online',
-      note: 'Keep WorshipLink open until it’s done. Each step ticks itself off; the bar is for the step that’s running.',
+      note: 'Keep HymnShip open until it’s done. Each step ticks itself off; the bar is for the step that’s running.',
       steps: [ask.checked ? { key: 'copy', title: 'Save a copy of what was made here', sub: `${nOff} ${nOff === 1 ? 'file' : 'files'}, into Downloads` } : null,
         { key: 'check', title: 'Check Google Drive' },
         { key: 'open', title: 'Open the library from Google Drive', sub: 'Online mode: every change syncs with the other computers' },
@@ -7075,13 +7191,13 @@
     else job.done(first, { title: 'Online mode', plain: done, ms: 10000 });
   }
 
-  // The desktop app's suggested folder: Documents/WorshipLink Library. Asked once, then shown on the button.
+  // The desktop app's suggested folder: Documents/HymnShip Library. Asked once, then shown on the button.
   function pcDefaultName() {
     if (S.pcDefault === undefined && desk() && desk().library) {
       S.pcDefault = null;
       desk().library.info().then(i => { S.pcDefault = (i && i.path) || ''; renderPcFolder(); }).catch(() => { S.pcDefault = ''; });
     }
-    return (S.pcDefault && S.pcDefault.split(/[\\/]/).filter(Boolean).pop()) || 'WorshipLink Library';
+    return (S.pcDefault && S.pcDefault.split(/[\\/]/).filter(Boolean).pop()) || 'HymnShip Library';
   }
   function renderPcFolder() {
     const st = $('#pcFolderStatus'), bt = $('#pcFolderBtns');
@@ -7139,7 +7255,7 @@
     let done = 0;
     const failed = [];
     const card = startJob({ title: `Copying the old library ${libInto()}`, sub: 'From the web app’s library folder', label: `Copy ${libInto()}`,
-      note: 'Keep WorshipLink open until it’s done. If it stops, the same button goes on where it was.' });   // 1.5.0: a progress card
+      note: 'Keep HymnShip open until it’s done. If it stops, the same button goes on where it was.' });   // 1.5.0: a progress card
     const step = () => card.set({ done, total });
     S.migrating = true; await CMStore.setKV('migrateIncomplete', true);   // until every file is through (see renderFolderStatus)
     const pool = async (items, n, fn) => { let i = 0; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) await fn(items[i++]); })); };
@@ -7554,7 +7670,7 @@
       logo: s.logoImage === 'none' ? 'none' : s.logoImage ? 'own' : '', tithes: hasTithes(), compress: bibleCompress.on };
   }
   const remoteApi = {
-    churchName: () => churchLabel(S.settings) || 'WorshipLink',
+    churchName: () => churchLabel(S.settings) || 'HymnShip',
     openStreamHelp: () => openStreamHelp(),   // 1.5.0 (second round): Connect → Stream → Set up streaming…
     toast,
     onClients: () => {},
@@ -7686,7 +7802,7 @@
   // 17.7.4: the version, in the top bar and in Settings (the desktop app also names itself and its system)
   async function showVersion() {
     const v = window.CM_VERSION || '?';
-    let where = 'website', title = `WorshipLink ${v} (website)`;
+    let where = 'website', title = `HymnShip ${v} (website)`;
     const d = desk();
     $('#btnDesktop').hidden = !!d;   // 1.0.0: the Desktop app button is for the website only
     if (d) {
@@ -7695,16 +7811,17 @@
       const os = { win32: 'Windows', darwin: 'Mac', linux: 'Linux' }[(info && info.platform) || d.platform] || '';
       where = 'desktop app' + (os ? ' · ' + os : '');
       if (info && info.version && info.version !== v) where += ` ${info.version}`;   // should not happen: both come from one build
-      title = `WorshipLink ${v} (${where})`;
+      title = `HymnShip ${v} (${where})`;
     }
     $('#brandVer').textContent = v; $('#brandVer').title = title;
-    $('#appVer').textContent = `WorshipLink ${v} · ${where}`;
+    $('#appVer').textContent = `HymnShip ${v} · ${where}`;
     if (d && d.siteVersion) { checkDesktopUpdate(); setInterval(checkDesktopUpdate, 3 * 3600 * 1000); }
   }
   // 17.7.5: the desktop app asks the website which version it has (the website is updated first). When the website is
   // newer, a bar under the top bar says so (OK hides it until a still newer version appears), the version at the top
   // left turns orange, and Settings names both. Nothing is installed: the new desktop app is copied in by hand.
   const verNum = s => String(s || '').split('.').map(n => parseInt(n, 10) || 0);
+  const named = v => (/^\d/.test(v) ? 'HymnShip ' + v : v);   // (HymnShip 1.0.0: a website from before this name gives its version with its own name, and is older)
   const newerThan = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
   async function checkDesktopUpdate() {
     const gh = !!desk().update && await checkGitHubUpdate(false);   // 0.0.1: from GitHub (the website's version without a repository)
@@ -7718,11 +7835,11 @@
     $('#brandVer').classList.toggle('old', old);
     if (!old) return;
     const msg = `This desktop app is version ${v}; the website has ${site}.`;
-    $('#brandVer').title = `WorshipLink ${v} (desktop app) — ${site} is on the website: update this computer`;
+    $('#brandVer').title = `HymnShip ${v} (desktop app) — ${site} is on the website: update this computer`;
     $('#appVer').textContent += ` — the website has ${site}: update this app`;
     let seen = ''; try { seen = localStorage.getItem('cm-update-ok') || ''; } catch (e) { /* ignore */ }
     if (seen === site) return;
-    $('#updateText').innerHTML = `<b>A newer version is available.</b> ${esc(msg)} Install the new desktop app on this computer when convenient (the website’s <b>Desktop app</b> button, or wherever you downloaded WorshipLink) — your library and settings stay.`;
+    $('#updateText').innerHTML = `<b>A newer version is available.</b> ${esc(msg)} Install the new desktop app on this computer when convenient (the website’s <b>Desktop app</b> button, or wherever you downloaded HymnShip) — your library and settings stay.`;
     $('#updateNow').hidden = true; $('#updateOk').textContent = 'OK';
     $('#updateBar').hidden = false;
     $('#updateOk').onclick = () => { $('#updateBar').hidden = true; try { localStorage.setItem('cm-update-ok', site); } catch (e) { /* ignore */ } };
@@ -7733,7 +7850,8 @@
   async function churchSiteVersion() {
     const d = desk();
     try {
-      if (S.cloud && S.cloud.site && d.checkSite) return ((await d.checkSite(S.cloud.site)) || {}).version || '';
+      const c = S.cloud || (lsGet(MODE_KEY) === 'offline' ? null : cloudSaved());   // (HymnShip 1.0.0: at the start this is asked before S.cloud is there)
+      if (c && c.site && d.checkSite) return ((await d.checkSite(c.site)) || {}).version || '';
       return (await d.siteVersion()) || '';
     } catch (e) { return ''; }
   }
@@ -7750,7 +7868,7 @@
     if (!site || !newerThan(v, site)) return;
     const key = site + '>' + v;
     if (!$('#updateBar').hidden || lsGet('cm-site-older-later') === key) return;   // (the app's own update comes first)
-    $('#updateText').innerHTML = `<b>Your church website has WorshipLink ${esc(site)}</b>; this computer has ${esc(v)}. Update the website too: save its zip and upload it to Cloudflare (a website from GitHub: put the files of the zip in its repository).`;
+    $('#updateText').innerHTML = `<b>Your church website has ${esc(named(site))}</b>; this computer has ${esc(named(v))}. Update the website too: save its zip and upload it to Cloudflare (a website from GitHub: put the files of the zip in its repository).`;
     $('#updateNow').hidden = false; $('#updateNow').textContent = 'Save the website zip';
     $('#updateNow').onclick = () => saveSiteZip();
     $('#updateOk').textContent = 'Later';
@@ -7758,12 +7876,12 @@
     $('#updateBar').hidden = false;
   }
 
-  /* 0.0.1: updates from GitHub (desktop app). The main process asks the latest release of the WorshipLink repository
+  /* 0.0.1: updates from GitHub (desktop app). The main process asks the latest release of the HymnShip repository
      (its tag is the version, its notes What's new) and finds this computer's file in it. A newer one: a bar under the
      top bar (Update now… / Later — Later until a still newer one), and Settings → Updates. Update now… says what's new
-     and downloads the Windows installer with a progress card (Cancel removes the part made); then WorshipLink closes
+     and downloads the Windows installer with a progress card (Cancel removes the part made); then HymnShip closes
      and the installer opens. Mac and Linux: the file opens in the browser. Nothing is installed without a click.
-     1.0.4: the repository is always WorshipLink's own (main.js UPDATE_REPO); its address is no longer in Settings. */
+     1.0.4: the repository is always HymnShip's own (main.js UPDATE_REPO); its address is no longer in Settings. */
   const UPD_LATER = 'cm-update-later', UPD_AUTO = 'cm-update-auto';
   // the release notes' lines, without their headings (## What's new) and Markdown marks
   // 1.0.1: a list mark is only one when a space follows it. A line that began in bold kept a star ("*1.0.0 is the first…" in the
@@ -7783,12 +7901,12 @@
     $('#brandVer').classList.toggle('old', newer);
     if (newer && (manual || lsGet(UPD_LATER) !== r.version)) showUpdateBar(r);
     else if (!newer) $('#updateBar').hidden = true;
-    if (manual && !newer) toast(r.error ? `Updates: ${r.error}.` : `WorshipLink ${window.CM_VERSION} is the newest version.`, r.error ? 'warn' : '', 'upd', 6000);
+    if (manual && !newer) toast(r.error ? `Updates: ${r.error}.` : `HymnShip ${window.CM_VERSION} is the newest version.`, r.error ? 'warn' : '', 'upd', 6000);
     return true;
   }
   function showUpdateBar(r) {
     const first = updLines(r.notes)[0] || '';
-    $('#updateText').innerHTML = `<b>WorshipLink ${esc(r.version)} is ready.</b> ${esc(first.length > 120 ? first.slice(0, 117) + '…' : first)}`;
+    $('#updateText').innerHTML = `<b>HymnShip ${esc(r.version)} is ready.</b> ${esc(first.length > 120 ? first.slice(0, 117) + '…' : first)}`;
     $('#updateNow').hidden = false; $('#updateNow').textContent = 'Update now…'; $('#updateNow').onclick = () => openUpdateDialog(r);
     $('#updateOk').textContent = 'Later';
     $('#updateOk').onclick = () => { $('#updateBar').hidden = true; lsSet(UPD_LATER, r.version); keepNow(); };
@@ -7803,17 +7921,17 @@
     const os = { win32: 'Windows', darwin: 'Mac', linux: 'Linux' }[d.platform] || '';
     const there = S.updBusy ? 'checking…' : r.error ? esc(r.error) : r.version ? `${esc(r.version)}${r.date ? ' · ' + esc(fmtDate(Date.parse(r.date))) : ''}` : repo ? 'not checked yet' : '—';
     const sv = S.siteVer, svOld = !!sv && newerThan(v, sv);
-    box.innerHTML = `<div class="upd-row"><span><b>This computer</b>WorshipLink ${esc(v)}${os ? ' · ' + os : ''}</span><span style="text-align:right"><b>On GitHub</b>${there}</span></div>
-      ${sv ? `<p class="hint${svOld ? ' warn' : ''}">The church website has WorshipLink ${esc(sv)}${svOld ? ': older than this computer. Update it: <button type="button" class="fr-link" data-upd="sitezip">Save the website zip</button> and upload it to Cloudflare (a website from GitHub: put its files in the repository).' : '.'}</p>` : ''}
+    box.innerHTML = `<div class="upd-row"><span><b>This computer</b>HymnShip ${esc(v)}${os ? ' · ' + os : ''}</span><span style="text-align:right"><b>On GitHub</b>${there}</span></div>
+      ${sv ? `<p class="hint${svOld ? ' warn' : ''}">The church website has ${esc(named(sv))}${svOld ? ': older than this computer. Update it: <button type="button" class="fr-link" data-upd="sitezip">Save the website zip</button> and upload it to Cloudflare (a website from GitHub: put its files in the repository).' : '.'}</p>` : ''}
       <div class="btn-row">${newer ? '<button type="button" class="btn sm primary" data-upd="now">Update now…</button>' : ''}<button type="button" class="btn sm" data-upd="check"${repo && !S.updBusy ? '' : ' disabled'}>Check now</button></div>
-      <label class="check"><input type="checkbox" id="updAuto"${lsGet(UPD_AUTO) === 'off' ? '' : ' checked'}> Check for updates when WorshipLink opens</label>`;
+      <label class="check"><input type="checkbox" id="updAuto"${lsGet(UPD_AUTO) === 'off' ? '' : ' checked'}> Check for updates when HymnShip opens</label>`;
   }
   function openUpdateDialog(r) {
     if (!r || !r.version) return;
     const d = desk(), mb = r.asset && r.asset.size ? ` (${fmtSize(r.asset.size)})` : '';   // (1.0.0: as the download's card counts it)
     const lines = updLines(r.notes).slice(0, 8), on = typeof OUTS !== 'undefined' && OUTS.some(isOpenFor);
-    $('#updTitle').textContent = `Update to WorshipLink ${r.version}`;
-    $('#updBody').innerHTML = (r.canInstall ? `<p>WorshipLink downloads the Windows installer from GitHub${mb}, closes, and the installer opens. <b>The library, settings and screens stay as they are.</b></p>`
+    $('#updTitle').textContent = `Update to HymnShip ${r.version}`;
+    $('#updBody').innerHTML = (r.canInstall ? `<p>HymnShip downloads the Windows installer from GitHub${mb}, closes, and the installer opens. <b>The library, settings and screens stay as they are.</b></p>`
         : r.asset ? `<p>The installer for this computer opens in the browser, from GitHub${mb}: install it as the first time. <b>The library, settings and screens stay as they are.</b></p>`
         : '<p>This release has no installer for this computer yet: its page opens in the browser.</p>')
       + (lines.length ? `<div class="upd-notes"><b>What’s new in ${esc(r.version)}</b><ul>${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>` : '')
@@ -7826,12 +7944,12 @@
   async function runUpdate(r) {
     const d = desk(); $('#updDialog').close();
     if (!r.canInstall) { window.open(r.asset ? r.asset.url : r.page, '_blank', 'noopener'); return; }
-    const job = startJob({ title: `Downloading WorshipLink ${r.version}`, label: 'Update', note: 'WorshipLink keeps working meanwhile.', cancel: () => d.update.cancel() });
+    const job = startJob({ title: `Downloading HymnShip ${r.version}`, label: 'Update', note: 'HymnShip keeps working meanwhile.', cancel: () => d.update.cancel() });
     job.set({ bytes: 0, totalBytes: (r.asset && r.asset.size) || 0, detail: '' });
     const off = d.update.onProgress(p => job.set({ bytes: p.bytes, totalBytes: p.total }));
     try {
       const file = await d.update.download(r.asset);
-      job.done('WorshipLink closes now and the installer opens. Finish the installer, and WorshipLink opens again.', { title: `Downloaded WorshipLink ${r.version}`, plain: `WorshipLink ${r.version} downloaded: WorshipLink closes now and the installer opens.`, ms: 8000 });
+      job.done('HymnShip closes now and the installer opens. Finish the installer, and HymnShip opens again.', { title: `Downloaded HymnShip ${r.version}`, plain: `HymnShip ${r.version} downloaded: HymnShip closes now and the installer opens.`, ms: 8000 });
       setTimeout(() => { d.update.install(file).catch(e => toast('The installer could not be opened: ' + jobWhy(e), 'warn', 'upd', 9000)); }, 2500);
     } catch (e) {
       if (isCancel(e) || job.cancelled || /Cancelled/.test(String(e && e.message))) { job.end(); toast('Update cancelled: nothing was changed.', '', 'upd', 5000); }
@@ -7859,7 +7977,7 @@
   // install is the same version as the website)
   const deskFiles = () => {
     const v = window.CM_VERSION || '';
-    return { windows: `WorshipLink-Setup-${v}.exe`, apple: `WorshipLink-${v}-Mac-Apple-chip.dmg`, intel: `WorshipLink-${v}-Mac-Intel.dmg`, linux: `worshiplink_${v}_amd64.deb` };
+    return { windows: `HymnShip-Setup-${v}.exe`, apple: `HymnShip-${v}-Mac-Apple-chip.dmg`, intel: `HymnShip-${v}-Mac-Intel.dmg`, linux: `hymnship_${v}_amd64.deb` };
   };
   // A web link, or '' for none; null = not a link (only http and https are opened)
   const cleanLink = s => {
@@ -7898,20 +8016,20 @@
     // 1.1.0: installers (before: an unpacked folder or a single file to keep somewhere)
     const win = `<ol><li>${get(F.windows)} If the browser says it isn’t commonly downloaded, choose <b>Keep</b>.</li>
       <li>Open it. If Windows says “Windows protected your PC”, click <b>More info</b> → <b>Run anyway</b>.</li>
-      <li>Choose <b>Only for me</b> (or <b>Anyone who uses this computer</b>: it asks for an administrator), click <b>Next</b>, then <b>Install</b>. <b>WorshipLink Desktop</b> is added to the Start menu and the desktop.</li></ol>
-      <p class="hint">A newer version later: open its setup the same way — it replaces this one; the library and settings stay. To remove it: Settings → Apps → WorshipLink Desktop → Uninstall.</p>`;
-    const mac = `<ol><li>${macFile}</li><li>Open it, and in the window that opens drag <b>WorshipLink</b> onto <b>Applications</b>. Then eject the WorshipLink disk (in Finder’s sidebar).</li>
-      <li>The first time, open WorshipLink from Applications and click <b>Done</b>, then System Settings → Privacy &amp; Security → <b>Open Anyway</b> (macOS 15 and later). On macOS 14 and earlier, Control-click the app → <b>Open</b>.</li></ol>
+      <li>Choose <b>Only for me</b> (or <b>Anyone who uses this computer</b>: it asks for an administrator), click <b>Next</b>, then <b>Install</b>. <b>HymnShip Desktop</b> is added to the Start menu and the desktop.</li></ol>
+      <p class="hint">A newer version later: open its setup the same way — it replaces this one; the library and settings stay. To remove it: Settings → Apps → HymnShip Desktop → Uninstall.</p>`;
+    const mac = `<ol><li>${macFile}</li><li>Open it, and in the window that opens drag <b>HymnShip</b> onto <b>Applications</b>. Then eject the HymnShip disk (in Finder’s sidebar).</li>
+      <li>The first time, open HymnShip from Applications and click <b>Done</b>, then System Settings → Privacy &amp; Security → <b>Open Anyway</b> (macOS 15 and later). On macOS 14 and earlier, Control-click the app → <b>Open</b>.</li></ol>
       <p class="hint">Needs macOS 13 Ventura or later. A newer version later: drag it onto Applications the same way and choose <b>Replace</b>.</p>`;
     const linux = `<ol><li>${get(F.linux)}</li><li>Install it: open it with the software installer (Ubuntu: right-click → <b>Open With</b> → <b>App Center</b>, then <b>Install</b>), or in a terminal in the download folder: <code>sudo apt install ./${F.linux}</code></li>
-      <li>Open <b>WorshipLink Desktop</b> from the applications menu.</li></ol>
+      <li>Open <b>HymnShip Desktop</b> from the applications menu.</li></ol>
       <p class="hint">For Ubuntu, Linux Mint, Debian and the other Linux systems that install .deb packages.</p>`;
     if (os === 'windows') return { head: 'For this computer (Windows)', html: win };
     if (os === 'mac') return { head: 'For this Mac', html: mac };
     if (os === 'linux') return { head: 'For this computer (Linux)', html: linux };
     const fl = f => (url && url(f) ? nm(f) : f);
     const other = `<ul><li><b>Windows:</b> ${fl(F.windows)}. Open it and click Install; the first time, “Windows protected your PC” → More info → Run anyway.</li>
-      <li><b>Mac:</b> ${fl(F.apple)} (M1 or later) or ${fl(F.intel)}. Open it and drag WorshipLink onto Applications; the first time, System Settings → Privacy &amp; Security → Open Anyway.</li>
+      <li><b>Mac:</b> ${fl(F.apple)} (M1 or later) or ${fl(F.intel)}. Open it and drag HymnShip onto Applications; the first time, System Settings → Privacy &amp; Security → Open Anyway.</li>
       <li><b>Linux:</b> ${fl(F.linux)} (Ubuntu, Linux Mint, Debian…). Install it with the software installer, or <code>sudo apt install ./${F.linux}</code>.</li></ul>`;
     if (os === 'chromeos' || os === 'mobile') {
       const what = os === 'chromeos' ? 'A Chromebook' : 'A phone or tablet';
@@ -7921,8 +8039,8 @@
   }
   // 1.3.0: the download link is set once in the website's js/config.js (desktopLink); a link saved in Settings by an
   // earlier version (settings.json) still counts when config.js has none
-  // 0.0.1: without one, WorshipLink's own releases on GitHub (where the desktop apps take their updates: main.js UPDATE_REPO)
-  const DESKTOP_REPO = 'https://github.com/worshiplink/WorshipLink';
+  // 0.0.1: without one, HymnShip's own releases on GitHub (where the desktop apps take their updates: main.js UPDATE_REPO)
+  const DESKTOP_REPO = 'https://github.com/HymnShip/Software';
   const deskLink = () => cleanLink((window.CM_CONFIG || {}).desktopLink) || cleanLink(S.settings.desktopLink) || DESKTOP_REPO;
   /* 1.4.2: desktopLink can be a GitHub repository (github.com/owner/name): each computer then downloads its own file
      straight from the release named after this website's version (tag v1.0.1 or, since 1.0.1, 1.0.1 without the v) — the desktop app of the same version.
@@ -7962,7 +8080,7 @@
       if (rel && !rel.found && v) {
         const plain = await ghRelease(gh, v);
         if (plain && plain.found) { rel = plain; tag = v; } else if (!plain) unsure = true;
-        // 1.0.6: a release with this version's files whose tag is no number ("WorshipLink"): the website said the version
+        // 1.0.6: a release with this version's files whose tag is no number ("HymnShip"): the website said the version
         // wasn't on GitHub yet
         else {
           const any = await ghRelease(gh, '', Object.values(F));
@@ -8002,7 +8120,7 @@
      marked x-expert in index.html (Fullscreen here, Share screen, Desktop app, Export all, CCLI report, the schedule's
      Export and Import, the Activate screen panel's More settings, Settings' Keyboard shortcuts, Slide style, Bible,
      Tithes and Data) and, in Settings → Library, Switch to Offline and the Google setup form (the sync wizard stays).
-     A new computer starts in Standard; one that used WorshipLink before 1.5.0 starts in Expert, so nothing it had goes
+     A new computer starts in Standard; one that used HymnShip before 1.5.0 starts in Expert, so nothing it had goes
      missing. Switching changes nothing else. */
   const UI_KEY = 'cm-ui-mode';
   const uiMode = () => (lsGet(UI_KEY) === 'expert' ? 'expert' : 'standard');
@@ -8021,7 +8139,7 @@
     if (!S.preview) renderPreview();   // the first steps list says how to reach the screens
     toast(expert() ? 'Expert mode on this computer: every tool shows.' : 'Standard mode on this computer: what most weeks need.', '', 'uimode', 4000);
   }
-  // The first start of 1.5.0 on this computer: Standard for a new one, Expert where WorshipLink was used before (and
+  // The first start of 1.5.0 on this computer: Standard for a new one, Expert where HymnShip was used before (and
   // there the first steps list isn't needed either). The desktop app may be given one (CP_UI_MODE, for a computer set
   // up by someone else).
   function decideUiMode(usedBefore, given) {
@@ -8067,7 +8185,7 @@
       : offlineMode() && (cloudSaved() || googleReady()) ? `Back to the church’s library in ${cloudSaved() ? 'Cloudflare' : 'Google Drive'}? <button type="button" class="fr-link" data-fr="online">Switch to Online…</button>`
       : !googleReady() ? 'One library on several computers? <button type="button" class="fr-link" data-fr="sync">Set up syncing…</button>' : '';
     return `<div class="first-run${all ? ' all' : ''}" id="firstRun" role="region" aria-labelledby="frTitle">
-      <h3 id="frTitle">Welcome to WorshipLink</h3>
+      <h3 id="frTitle">Welcome to HymnShip</h3>
       <p class="fr-lead">${all ? 'All three are done. This list won’t show again; Help → First steps has it.' : 'Three steps to your first Sunday. Each one ticks itself off when it’s done.'}</p>
       ${step(1, s1, 'Songs and Bibles', s1 ? `<span class="ok">Done: ${nS} ${nS === 1 ? 'song' : 'songs'} and ${nB} ${nB === 1 ? 'Bible' : 'Bibles'}.</span>`
         : signIn ? (S.cloud ? 'Enter the church password: the library comes down to this computer.' : 'Sign in with the church’s Google account: the library comes down to this computer.')   // 1.0.2: a closed library on Cloudflare
@@ -8101,10 +8219,10 @@
 
   /* ================= 1.5.0 (second round): Set up syncing (desktop app) =================
      The one-time Google setup as seven steps, each ticking itself off: what you need; the website on Cloudflare
-     (WorshipLink saves it as a zip, and checks its address); the Google project and Drive; the consent screen; the two
+     (HymnShip saves it as a zip, and checks its address); the Google project and Drive; the consent screen; the two
      sign-in clients (the addresses to copy, the three values to paste, each checked as it is pasted); the website again,
      with js/config.js filled in (and checked); then Online. Progress is kept on this computer — not the secret, which
-     is saved with the desktop client at step 5 (worshiplink-config.json, as the Google setup form does). A computer
+     is saved with the desktop client at step 5 (hymnship-config.json, as the Google setup form does). A computer
      whose church already has the website only pastes its address (step 1). */
   const WIZ_KEY = 'cm-sync-wizard';
   const WIZ_STEPS = ['What you need', 'Put the website online', 'Google project and Drive', 'Consent screen', 'Sign-in clients', 'Update the website', 'Sign in and sync'];
@@ -8155,7 +8273,7 @@
     const host = u => { try { return new URL(u).host; } catch (e) { return u; } };
     const sub = [
       'The church’s Google account', wizDone(2) ? host(wiz.siteOk) + ' · checked' : 'Cloudflare, free', wizDone(3) ? 'Done' : 'Google Cloud, free', wizDone(4) ? 'Published' : 'What the sign-in says',
-      wizDone(5) ? 'Done' : 'Paste three values', wizDone(6) ? 'The website has it' : 'WorshipLink fills in config.js for you', wizDone(7) ? 'Online' : 'This computer’s library goes up'];
+      wizDone(5) ? 'Done' : 'Paste three values', wizDone(6) ? 'The website has it' : 'HymnShip fills in config.js for you', wizDone(7) ? 'Online' : 'This computer’s library goes up'];
     return WIZ_STEPS.map((t, i) => {
       const n = i + 1, done = wizDone(n), now = n === wiz.step;
       return `<button type="button" class="wiz-step${done ? ' done' : ''}${now ? ' now' : ''}" data-w="go" data-n="${n}"${now ? ' aria-current="step"' : ''}>
@@ -8172,29 +8290,29 @@
       <p class="wiz-lead">Syncing shares one library between several computers, phones and tablets through the church’s Google Drive. It is free, it’s done once, and it takes about 30 minutes. Each step ticks itself off, and your progress is kept: close this and come back any time.</p>
       <div class="wiz-card"><ul class="wiz-list">
         <li><b>The church’s Google account</b>: a Gmail or Google Workspace account that will hold the library. Use it for every Google step.</li>
-        <li><b>A free Cloudflare account</b> (cloudflare.com), for the church’s WorshipLink website: phones, tablets and other computers use it.</li>
+        <li><b>A free Cloudflare account</b> (cloudflare.com), for the church’s HymnShip website: phones, tablets and other computers use it.</li>
         <li>This computer, with the internet.</li></ul></div>
       <div class="wiz-card"><b>Already done on another computer?</b>
-        <p class="hint">Paste the church’s WorshipLink website address: this computer reads the Google setting from it, and goes straight to the last step.</p>
-        <div class="wiz-row"><input type="url" id="wizUseSite" placeholder="https://worshiplink.pages.dev" autocomplete="off" spellcheck="false" value="${esc(wiz.done[1] ? '' : wiz.site)}"><button type="button" class="btn sm" data-w="use"${wiz.busy ? ' disabled' : ''}>Use it</button></div>${wMsg('use')}</div>`;
+        <p class="hint">Paste the church’s HymnShip website address: this computer reads the Google setting from it, and goes straight to the last step.</p>
+        <div class="wiz-row"><input type="url" id="wizUseSite" placeholder="https://hymnship.pages.dev" autocomplete="off" spellcheck="false" value="${esc(wiz.done[1] ? '' : wiz.site)}"><button type="button" class="btn sm" data-w="use"${wiz.busy ? ' disabled' : ''}>Use it</button></div>${wMsg('use')}</div>`;
     if (n === 2) return `<h3>2 · Put the website online</h3>
-      <p class="wiz-lead">The website lets phones, tablets and other computers use the library, and gives Google an address to sign in to. WorshipLink saves it as a zip; Cloudflare Pages puts it online for free.</p>
+      <p class="wiz-lead">The website lets phones, tablets and other computers use the library, and gives Google an address to sign in to. HymnShip saves it as a zip; Cloudflare Pages puts it online for free.</p>
       <ol class="wiz-ol">
-        <li><button type="button" class="btn sm primary" data-w="zip"${wiz.busy ? ' disabled' : ''}>Save the website zip</button> <span class="hint">“WorshipLink website.zip” goes to Downloads.</span>${wiz.zip ? `<p class="wiz-msg ok">✓ Saved: ${esc(wiz.zip)} <button type="button" class="fr-link" data-w="show" data-p="${esc(wiz.zip)}">Show in folder</button></p>` : ''}${wMsg('zip')}</li>
-        <li>Sign in to Cloudflare: <b>Workers &amp; Pages → Create application</b>, then the link to <b>Pages</b> (Get started), and upload your files (drag and drop). Name the project (for example <b>worshiplink</b>), drop the zip in, and deploy it. Make it a <b>Pages</b> project: a Worker made from static files works for Google Drive, but can't keep the library on Cloudflare later. ${wLink(GURL.cloudflare, 'Open Cloudflare')}</li>
+        <li><button type="button" class="btn sm primary" data-w="zip"${wiz.busy ? ' disabled' : ''}>Save the website zip</button> <span class="hint">“HymnShip website.zip” goes to Downloads.</span>${wiz.zip ? `<p class="wiz-msg ok">✓ Saved: ${esc(wiz.zip)} <button type="button" class="fr-link" data-w="show" data-p="${esc(wiz.zip)}">Show in folder</button></p>` : ''}${wMsg('zip')}</li>
+        <li>Sign in to Cloudflare: <b>Workers &amp; Pages → Create application</b>, then the link to <b>Pages</b> (Get started), and upload your files (drag and drop). Name the project (for example <b>hymnship</b>), drop the zip in, and deploy it. Make it a <b>Pages</b> project: a Worker made from static files works for Google Drive, but can't keep the library on Cloudflare later. ${wLink(GURL.cloudflare, 'Open Cloudflare')}</li>
         <li>Paste the address Cloudflare gives it:
-          <div class="wiz-row"><input type="url" id="wizSite" placeholder="https://worshiplink.pages.dev" autocomplete="off" spellcheck="false" value="${esc(wiz.site)}"><button type="button" class="btn sm" data-w="check"${wiz.busy ? ' disabled' : ''}>Check</button></div>${wMsg('check')}${wizDone(2) && !wiz.msg.check ? `<p class="wiz-msg ok">✓ WorshipLink answers at ${esc(wiz.siteOk)}</p>` : ''}</li></ol>`;
+          <div class="wiz-row"><input type="url" id="wizSite" placeholder="https://hymnship.pages.dev" autocomplete="off" spellcheck="false" value="${esc(wiz.site)}"><button type="button" class="btn sm" data-w="check"${wiz.busy ? ' disabled' : ''}>Check</button></div>${wMsg('check')}${wizDone(2) && !wiz.msg.check ? `<p class="wiz-msg ok">✓ HymnShip answers at ${esc(wiz.siteOk)}</p>` : ''}</li></ol>`;
     if (n === 3) return `<h3>3 · Google project and Drive</h3>
-      <p class="wiz-lead">In Google Cloud, make a project for WorshipLink and turn on Google Drive. Sign in with the church’s Google account.</p>
+      <p class="wiz-lead">In Google Cloud, make a project for HymnShip and turn on Google Drive. Sign in with the church’s Google account.</p>
       <ol class="wiz-ol">
-        <li>New project: name it <b>WorshipLink</b> → <b>Create</b>, and make sure it is the one chosen at the top of the page. ${wLink(GURL.project, 'Open Google Cloud')}</li>
+        <li>New project: name it <b>HymnShip</b> → <b>Create</b>, and make sure it is the one chosen at the top of the page. ${wLink(GURL.project, 'Open Google Cloud')}</li>
         <li>Google Drive API: <b>Enable</b>. ${wLink(GURL.drive, 'Turn on Google Drive')}</li></ol>
-      ${tick(3, 'Done: the WorshipLink project is made and Google Drive is on')}`;
+      ${tick(3, 'Done: the HymnShip project is made and Google Drive is on')}`;
     if (n === 4) return `<h3>4 · Consent screen</h3>
-      <p class="wiz-lead">What Google shows when someone signs in, and the one permission WorshipLink asks for.</p>
+      <p class="wiz-lead">What Google shows when someone signs in, and the one permission HymnShip asks for.</p>
       <ol class="wiz-ol">
-        <li><b>Get started</b> → App name <b>WorshipLink</b>, support email: the church account → <b>Next</b> → Audience: <b>External</b> → <b>Next</b> → Contact: the church account → <b>Next</b> → tick the agreement → <b>Create</b>. ${wLink(GURL.consent)}</li>
-        <li><b>Data Access → Add or remove scopes</b> → tick <b>…/auth/drive.file</b> → <b>Update</b> → <b>Save</b>. WorshipLink then sees only the files it made itself, nothing else in your Drive. ${wLink(GURL.scopes, 'Open Data Access')}</li>
+        <li><b>Get started</b> → App name <b>HymnShip</b>, support email: the church account → <b>Next</b> → Audience: <b>External</b> → <b>Next</b> → Contact: the church account → <b>Next</b> → tick the agreement → <b>Create</b>. ${wLink(GURL.consent)}</li>
+        <li><b>Data Access → Add or remove scopes</b> → tick <b>…/auth/drive.file</b> → <b>Update</b> → <b>Save</b>. HymnShip then sees only the files it made itself, nothing else in your Drive. ${wLink(GURL.scopes, 'Open Data Access')}</li>
         <li><b>Audience → Publish app → Confirm</b>. It should say <b>In production</b>: while it says Testing, the desktop apps are signed out every 7 days. ${wLink(GURL.audience, 'Open Audience')}</li></ol>
       ${tick(4, 'Done: the consent screen says In production')}`;
     if (n === 5) {
@@ -8202,15 +8320,15 @@
       const field = (id, label, v, type) => `<label class="wiz-k" for="${id}">${label}</label><input id="${id}" type="${type || 'text'}" class="mono" autocomplete="off" spellcheck="false" value="${esc(v || '')}"><span class="wiz-chk" id="${id}Chk"></span>`;
       return `<h3>5 · Sign-in clients</h3>
       <p class="wiz-lead">In Google Cloud, make two clients with the church’s account, then paste what Google shows.</p>
-      <div class="wiz-card"><div class="wiz-card-h"><b>Website client</b><span class="hint">Web application · name: WorshipLink website</span>${wLink(GURL.clients)}</div>
+      <div class="wiz-card"><div class="wiz-card-h"><b>Website client</b><span class="hint">Web application · name: HymnShip website</span>${wLink(GURL.clients)}</div>
         <div class="wiz-grid">${row('JavaScript origin', origin)}${row('Redirect URI 1', base)}${row('Redirect URI 2', base ? base + 'index.html' : '')}</div></div>
-      <div class="wiz-card"><div class="wiz-card-h"><b>Desktop client</b><span class="hint">Desktop app · name: WorshipLink desktop</span></div>
+      <div class="wiz-card"><div class="wiz-card-h"><b>Desktop client</b><span class="hint">Desktop app · name: HymnShip desktop</span></div>
         <p class="hint">Google shows the secret only once: also click <b>Download JSON</b> there, and keep that file somewhere safe.</p></div>
       <div class="wiz-grid wiz-fields">${field('wizWebId', 'Website client ID', wiz.webId)}${field('wizDeskId', 'Desktop client ID', wiz.deskId)}${field('wizSecret', 'Desktop client secret', '', 'password')}</div>
       <p class="hint">Each value is checked as you paste it: a client ID ends with .apps.googleusercontent.com, a secret starts with GOCSPX-.${wiz.done[5] ? ' The secret is saved on this computer already: paste it again only to change it.' : ''}</p>${wMsg('save')}`;
     }
     if (n === 6) return `<h3>6 · Update the website</h3>
-      <p class="wiz-lead">The website needs the two client IDs and the secret in its <b>js/config.js</b>. WorshipLink fills them in for you and saves the website again.</p>
+      <p class="wiz-lead">The website needs the two client IDs and the secret in its <b>js/config.js</b>. HymnShip fills them in for you and saves the website again.</p>
       <ol class="wiz-ol">
         <li><button type="button" class="btn sm primary" data-w="zip2"${wiz.busy ? ' disabled' : ''}>Save the website zip</button> <span class="hint">with your Google setting, to Downloads.</span>${wiz.zip2 ? `<p class="wiz-msg ok">✓ Saved: ${esc(wiz.zip2)} <button type="button" class="fr-link" data-w="show" data-p="${esc(wiz.zip2)}">Show in folder</button></p>` : ''}${wMsg('zip2')}</li>
         <li>In Cloudflare: your project → <b>Create a new deployment</b> → <b>Production</b> → drop the new zip in → <b>Save and Deploy</b>. ${wLink(GURL.cloudflare, 'Open Cloudflare')}</li>
@@ -8222,7 +8340,7 @@
       ${on ? '' : `<div class="wiz-card"><p class="hint" style="margin:0">When the library in Google Drive is still empty, this computer’s library goes into it (a safety copy is kept in the library folder first). Other computers get the library from Google Drive: what they changed in Offline mode is replaced.</p>
         <div class="btn-row"><button type="button" class="btn primary" data-w="online"${wiz.busy || !googleReady() ? ' disabled' : ''}>${offlineMode() ? 'Switch to Online…' : 'Sign in with Google'}</button></div>${googleReady() ? '' : '<p class="wiz-msg bad">Step 5 isn’t done yet: this computer has no desktop client.</p>'}</div>`}
       <div class="wiz-card"><b>The other computers, phones and tablets</b><ul class="wiz-list">
-        <li>Other computers: install WorshipLink, open <b>Set up syncing…</b> and paste the website address under <b>Already done on another computer?</b></li>
+        <li>Other computers: install HymnShip, open <b>Set up syncing…</b> and paste the website address under <b>Already done on another computer?</b></li>
         <li>Phones, tablets and other browsers: open ${wiz.siteOk ? `<b>${esc(wiz.siteOk)}</b>` : 'the website'} and click <b>Sign in to Google</b> (the church account).</li></ul></div>`;
   }
   function renderWizard() {
@@ -8273,11 +8391,11 @@
         wiz[a] = p;
       } else if (a === 'check') {
         const site = siteBase(typed.site);
-        if (!site) throw new Error('Paste the website’s address, for example https://worshiplink.pages.dev');
+        if (!site) throw new Error('Paste the website’s address, for example https://hymnship.pages.dev');
         wiz.site = site;
         const r = await desk().checkSite(site);
-        if (!r.version) throw new Error(`No WorshipLink website answers at ${site}${r.error ? ' (' + r.error + ')' : ''}. Check the address, and that the deployment has finished.`);
-        wiz.siteOk = site; wiz.msg.check = { ok: true, html: `✓ WorshipLink ${esc(r.version)} answers at ${esc(site)}` };
+        if (!r.version) throw new Error(`No HymnShip website answers at ${site}${r.error ? ' (' + r.error + ')' : ''}. Check the address, and that the deployment has finished.`);
+        wiz.siteOk = site; wiz.msg.check = { ok: true, html: `✓ ${esc(named(r.version))} answers at ${esc(site)}` };
       } else if (a === 'check2') {
         const r = await desk().checkSite(wiz.siteOk || siteBase(wiz.site));
         if (!r.version) throw new Error('The website doesn’t answer: check the internet, then try again.');
@@ -8285,7 +8403,7 @@
         wiz.cfgOk = wiz.webId; wiz.msg.check2 = { ok: true, html: '✓ The website has your Google setting.' };
       } else if (a === 'use') {
         const site = siteBase(typed.use);
-        if (!site) throw new Error('Paste the website’s address, for example https://worshiplink.pages.dev');
+        if (!site) throw new Error('Paste the website’s address, for example https://hymnship.pages.dev');
         const r = await desk().saveGoogleConfig('', '', site);
         S.deskCfg = r; window.CM_CONFIG = window.CM_CONFIG || {}; if (r.siteUrl) window.CM_CONFIG.siteUrl = r.siteUrl;
         if (!r.hasClient) throw new Error(`The website at ${site} has no Google setting yet. Finish the steps on the computer that started them, or go through them here.`);
@@ -8358,7 +8476,7 @@
     sh.timer = setInterval(() => { if (!d.open) { clearInterval(sh.timer); return; } renderStreamHelp(); }, 1000);
   }
   function streamTest() {
-    S.streamTest = { slide: { lines: ['Testing the words on the stream', 'WorshipLink · this goes away in 8 seconds'], title: 'Test' }, mode: 'live' };
+    S.streamTest = { slide: { lines: ['Testing the words on the stream', 'HymnShip · this goes away in 8 seconds'], title: 'Test' }, mode: 'live' };
     clearTimeout(S.streamTestT);
     S.streamTestT = setTimeout(() => { S.streamTest = null; updateOutputs(); }, 8000);
     updateOutputs();
@@ -8385,7 +8503,7 @@
       const open = CMStream.isOpen();
       return s1 + step(2, open, 'Open the Zoom/OBS window', open ? '<p class="sh-note ok">It is open. Keep it open and not minimised.</p>'
           : '<p>The stream, the camera with the words, in a window of its own. It is silent: Zoom takes the sound from the microphone or your mixer, as usual.</p><div class="btn-row"><button type="button" class="btn sm primary" data-sh="window">Open Zoom/OBS window</button></div>')
-        + step(3, false, 'Share it in the meeting', '<p><b>Zoom:</b> Share Screen → the window <b>Zoom/OBS — WorshipLink</b> → Share. <b>Teams:</b> Share → Window. <b>Google Meet:</b> Present now → A window.</p>')
+        + step(3, false, 'Share it in the meeting', '<p><b>Zoom:</b> Share Screen → the window <b>Zoom/OBS — HymnShip</b> → Share. <b>Teams:</b> Share → Window. <b>Google Meet:</b> Present now → A window.</p>')
         + test(4);
     }
     if (ch === 'obs' || ch === 'obs2') {
@@ -8398,7 +8516,7 @@
         : copyRow('internet', 'Copy the camera link', wait);
       return s1 + step(2, got, local ? 'Add it to OBS' : 'Add it to OBS on that computer', how + btns)
         + test(3)
-        + step(4, false, 'Go live in OBS', '<p>Click <b>Start Streaming</b> in OBS. WorshipLink follows your slides from then on; <b>Hide lower third</b> (Activate screen ▾) takes the words off.</p>');
+        + step(4, false, 'Go live in OBS', '<p>Click <b>Start Streaming</b> in OBS. HymnShip follows your slides from then on; <b>Hide lower third</b> (Activate screen ▾) takes the words off.</p>');
     }
     // a TV in another room: cabled to this computer (the Stream Screen), or a TV or tablet through Connect
     const scr = CMStream.isScreenOpen(), tvOk = scr || away.length > 0;
@@ -8414,19 +8532,27 @@
     const ch = shChoice();
     const left = SH_CHOICES.map(([k, t, s]) => `<label class="sh-choice${k === ch ? ' on' : ''}"><input type="radio" name="shWhere" value="${k}"${k === ch ? ' checked' : ''}><span><b>${t}</b><small>${s}</small></span></label>`).join('');
     const c = SH_CHOICES.find(x => x[0] === ch);
-    const lead = { zoom: 'The meeting shares a window: WorshipLink gives it the camera with the words on it.', obs: 'OBS sends the stream; WorshipLink gives it the camera with the words on it.',
-      obs2: 'OBS on the other computer sends the stream; WorshipLink gives it the camera with the words on it, over the network.', tv: 'The camera with the words, full screen on a TV in another room.' }[ch];
+    const lead = { zoom: 'The meeting shares a window: HymnShip gives it the camera with the words on it.', obs: 'OBS sends the stream; HymnShip gives it the camera with the words on it.',
+      obs2: 'OBS on the other computer sends the stream; HymnShip gives it the camera with the words on it, over the network.', tv: 'The camera with the words, full screen on a TV in another room.' }[ch];
     const right = `<h3>${c[1]}${ch === 'obs' ? ', with OBS' : ''}</h3><p class="wiz-lead">${lead} Each step ticks itself off.</p>${shSteps()}`;
     const lb = $('#shChoices');
-    if (force || lb._h !== left) { lb.innerHTML = left; lb._h = left; }
+    if (force || lb._h !== left) {
+      const had = lb.contains(document.activeElement);   // HymnShip 1.0.0: the arrow keys go on from choice to choice (the focus was lost after the first)
+      lb.innerHTML = left; lb._h = left;
+      if (had) { const now = lb.querySelector('input:checked'); if (now) now.focus({ preventScroll: true }); }
+    }
     const rb = $('#shSteps'), a = document.activeElement;
-    if ((force || rb._h !== right) && !(a && a.tagName === 'SELECT' && rb.contains(a))) { rb.innerHTML = right; rb._h = right; }
+    if ((force || rb._h !== right) && !(a && a.tagName === 'SELECT' && rb.contains(a))) {
+      const at = a && rb.contains(a) && a.closest('[data-sh]');   // the button pressed keeps the focus too
+      rb.innerHTML = right; rb._h = right;
+      if (at) { const b = [...rb.querySelectorAll('[data-sh]')].find(x => x.dataset.sh === at.dataset.sh && x.dataset.k === at.dataset.k); if (b) b.focus({ preventScroll: true }); }
+    }
     $('#shFootNote').textContent = ch === 'tv' ? 'Hide lower third (Activate screen ▾) takes the words off; the camera stays.' : 'The sound comes from your mixer into ' + (ch === 'zoom' ? 'the meeting' : 'OBS') + ', as usual.';
   }
   async function shCopy(kind) {
     const u = CMCameras.streamLink ? await CMCameras.streamLink(kind) : '';
     if (!u) {
-      toast(kind === 'internet' ? 'The internet link needs your WorshipLink website: Settings → Library (Set up syncing…).'
+      toast(kind === 'internet' ? 'The internet link needs your HymnShip website: Settings → Library (Set up syncing…).'
         : kind === 'wifi' ? 'This computer isn’t on a network (or its link couldn’t start). Use the link for the internet.' : 'The link for this computer couldn’t start. Try again in a moment.', 'warn', 'shcopy', 9000);
       return;
     }
@@ -8461,7 +8587,7 @@
   }
 
   /* ================= 1.5.0 (second round): before switching back to Online =================
-     What was made or changed in Offline mode on this computer, as a zip in Downloads ("WorshipLink offline library
+     What was made or changed in Offline mode on this computer, as a zip in Downloads ("HymnShip offline library
      2026-12-16.zip"), laid out like an exported library folder: unzipped, Import a library folder… brings it back. */
   // 1.5.0: job: Switch to Online's progress card (its first step): how many files and MB are in the zip so far
   async function saveOfflineCopy(job) {
@@ -8475,7 +8601,7 @@
     say(0); say.t = Date.now();
     const now = new Date(), ymd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     // written to Downloads a piece at a time, one file after another: a library with videos is never in memory whole
-    const id = await d.saveDownloadOpen(`WorshipLink offline library ${ymd}.zip`);
+    const id = await d.saveDownloadOpen(`HymnShip offline library ${ymd}.zip`);
     try {
       let shown = 0;
       const count = await CMZip.streamZip(list, bytes => d.saveDownloadWrite(id, bytes), k => { if (job || k - shown >= 10 || (k && Date.now() - say.t > 1500)) { shown = k; say.t = Date.now(); say(k); } });
@@ -8517,7 +8643,7 @@
         S.schedDirty = !!schedMeta.dirty;
       }
       S.customCache = customCache || {}; applyCustoms();
-      // 1.5.0 (second round): the first start of 1.5.0 on this computer: Standard, or Expert where WorshipLink was used before
+      // 1.5.0 (second round): the first start of 1.5.0 on this computer: Standard, or Expert where HymnShip was used before
       const given = desk() && !lsGet(UI_KEY) ? ((await desk().info().catch(() => null)) || {}).uiMode : '';
       decideUiMode(!!(settings || link || (schedule && schedule.length) || lsGet(MODE_KEY) || lsGet('cm-standalone')), given);
       await loadCachedVideos();
@@ -8606,7 +8732,8 @@
     // 1.0.0: the desktop app's loading screen — the library on this computer first (the backgrounds are read in the
     // background: waited for a moment, so their number is right), then the sync, then how the start ended
     if (splashOpen) { await Promise.race([S.bgLoaded, sleep(1500)]); deskLoading({ step: 'local', ...libraryCounts() }); }
-    // 1.0.0 (public): no Google set up, never signed in, nothing on this computer yet: WorshipLink on its own
+    await comeBack();
+    // 1.0.0 (public): no Google set up, never signed in, nothing on this computer yet: HymnShip on its own
     const standalone = desk() && !offlineMode() && !googleReady() && !S.folder && !S.songs.length && !lsGet('cm-standalone');
     if (standalone) { lsSet('cm-standalone', '1'); await goOffline({ auto: true }); }
     else if (offlineMode()) await offlineStart();
@@ -8616,6 +8743,7 @@
     else if (S.folder && desk()) { S.folder.noConn = CMDrive.silentFail === 'offline'; renderFolderStatus(); }   // 1.0.0: say "No connection", not "Sign in"
     // No copy on this device yet, but the library folder on this computer has the library: use it straight away.
     if (!offlineMode() && !S.songs.length && CMLocal.connected && CMLocal.count && !pcSignedIn()) await localLoad();
+    liveAgain(true);
     deskLoading({ step: 'done', ...startResult() });
     // Website: the folder chosen before needs the browser's OK again (Chrome asks once per visit unless allowed for good).
     if (CMLocal.needsPermission && S.songs.length) setTimeout(() => toast('To keep the library folder on this computer up to date, open Settings → Data and click “Allow”.', '', 'pcperm', 9000), 2500);

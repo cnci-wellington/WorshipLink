@@ -62,7 +62,7 @@ body.full .fs{display:none}`;
     const w = window.open('', 'cm-stage', 'popup,width=960,height=540');
     if (!w) return null;
     const d = w.document;
-    d.title = 'Stage — WorshipLink';
+    d.title = 'Stage — HymnShip';
     d.body.innerHTML = '';
     const st = d.createElement('style'); st.textContent = CSS; d.head.appendChild(st);
     d.body.insertAdjacentHTML('beforeend', '<div id="bar"><div id="clock"></div><div id="mode"></div><div id="timer"></div></div><div id="slide"></div>');

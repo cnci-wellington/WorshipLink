@@ -36,7 +36,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn.primary:hover { background: var(--s-ecbf61); }
 .btn.danger { color: var(--t-ff8a8d); }
 .btn.icon-only { padding: 0; width: 32px; justify-content: center; }
-input:not([type=checkbox]):not([type=range]):not([type=color]):not([type=file]), select, textarea {
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea {
   background: var(--s-111317); border: 1px solid var(--line); border-radius: 6px; height: 32px; padding: 0 10px; outline: none; min-width: 0;
 }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(226,176,74,.18); }
@@ -773,6 +773,11 @@ body.sched-ro .sched-list .x, body.sched-ro .sched-list .mv { display: none !imp
 @media (max-width: 1500px) { .notes-hint { display: none; } #notesName { flex-basis: 170px; } }
 @media (max-width: 1280px) { #notesShowSel { display: none; } .notes-doc { padding-right: 130px; } }
 @media (max-width: 900px) { #notes { display: none !important; } }
+/* HymnShip 1.0.0: the narrowest window with three columns (half of a wide screen): the Notes bar and the Preview's buttons stay inside their column */
+@media (min-width: 901px) and (max-width: 980px) {
+  .notes-loop { font-size: 0; gap: 5px; padding: 0 8px; } .notes-loop b { font-size: 13px; }
+  .preview .head-actions { gap: 4px; } .preview .head-actions .btn { padding: 0 8px; } #pvAdd .ic { display: none; }
+}
 /* Scripture history: copy the reference (17.6) */
 .hrow .hcopy { float: right; margin: -3px 0 0 8px; width: 24px; height: 22px; border-radius: 5px; border: 1px solid var(--s-363c47); background: var(--s-22262e); color: var(--t-c9cdd6); display: inline-flex; align-items: center; justify-content: center; }
 .hrow .hcopy:hover { border-color: var(--accent); color: var(--t-ffffff); }
@@ -1056,7 +1061,7 @@ h4.sp-h { margin: 0; }
 .sp-shape-btns button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .sp-shape-btns button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* ===== 1.4.2: WorshipLink Connect ===== */
+/* ===== 1.4.2: HymnShip Connect ===== */
 .connect-dialog { width: min(700px, 96vw); }
 /* 1.5.0: the cameras, in Connect (was Stream → Cameras…) */
 .cx-cams .cam-list { margin-bottom: 8px; }
@@ -1365,7 +1370,7 @@ body.ui-standard .x-expert { display: none !important; }
 .dialog label.sh-choice { flex-direction: row; margin: 0; color: var(--text); font-size: 13.5px; }
 .sh-choice { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--s-16191e); cursor: pointer; }
 .sh-choice.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--s-16191e)); }
-.sh-choice input { flex: none; margin: 3px 0 0; accent-color: var(--accent); }
+.sh-choice input { flex: none; width: 16px; height: 16px; min-width: 0; padding: 0; margin: 2px 0 0; border-radius: 50%; accent-color: var(--accent); }
 .sh-choice b { display: block; font-size: 13.5px; }
 .sh-choice small { display: block; font-size: 12px; color: var(--muted); }
 .sh-step { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--s-16191e); }

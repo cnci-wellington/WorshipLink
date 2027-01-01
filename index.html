@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WorshipLink</title>
+<title>HymnShip</title>
 <script src="js/version.js"></script>
 <script src="js/theme.js"></script>
 <link rel="stylesheet" href="css/app.css">
@@ -13,12 +13,12 @@ if (/^https?:$/.test(location.protocol)) document.write('<link rel="manifest" hr
 <link rel="icon" href="icons/icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#0d0f12">
-<meta name="application-name" content="WorshipLink Web">
-<meta name="apple-mobile-web-app-title" content="WL Web">
+<meta name="application-name" content="HymnShip Web">
+<meta name="apple-mobile-web-app-title" content="HymnShip">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-logo" viewBox="0 0 512 512"><g fill="currentColor"><path d="M245.1,234.6 L343.2,170.6 L326.8,145.4 L228.7,209.5 Z"/><path d="M228.7,302.5 L326.8,366.6 L343.2,341.4 L245.1,277.4 Z"/><circle cx="335" cy="158" r="52"/><circle cx="335" cy="354" r="52"/><path fill-rule="evenodd" d="M121,256 a64,64 0 1,0 128,0 a64,64 0 1,0 -128,0 Z M174,212 L196,212 L196,232 L217,232 L217,254 L196,254 L196,296 L174,296 L174,254 L153,254 L153,232 L174,232 Z"/></g></symbol>
+  <symbol id="i-logo" viewBox="52 50 408 424"><g fill="currentColor"><path fill-rule="evenodd" d="M264 58C350 146 402 236 418 314L264 334ZM308 180h26v38h30v26h-30v66h-26v-66h-30v-26h30z"/><path d="M236 112C204 192 156 262 100 306L236 328ZM247 384C208 354 142 342 62 353C69 390 80 418 96 440C158 430 212 440 247 464ZM265 384C304 354 370 342 450 353C443 390 432 418 416 440C354 430 300 440 265 464Z"/></g></symbol>
   <symbol id="i-cross" viewBox="0 0 24 24"><path d="M10 2h4v6h6v4h-6v10h-4V12H4V8h6z" fill="currentColor"/></symbol>
   <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
@@ -61,7 +61,7 @@ if (/^https?:$/.test(location.protocol)) document.write('<link rel="manifest" hr
 </svg>
 
 <header class="topbar">
-  <div class="brand"><img id="brandLogo" class="brand-logo" alt="" hidden><svg id="brandIcon" class="ic"><use href="#i-logo"/></svg><span id="brandName">WorshipLink</span><small class="brand-ver" id="brandVer"></small><button type="button" class="brand-mode x-expert" id="brandMode" title="Expert mode on this computer: every tool shows. Settings → Mode switches back to Standard.">Expert</button></div>
+  <div class="brand"><img id="brandLogo" class="brand-logo" alt="" hidden><svg id="brandIcon" class="ic"><use href="#i-logo"/></svg><span id="brandName">HymnShip</span><small class="brand-ver" id="brandVer"></small><button type="button" class="brand-mode x-expert" id="brandMode" title="Expert mode on this computer: every tool shows. Settings → Mode switches back to Standard.">Expert</button></div>
   <div class="spacer"></div>
   <!-- 1.5.0: a long job whose card was hidden (Hide) goes on here: “2 jobs · 41%”, with the list under it -->
   <div class="jobs-wrap">
@@ -77,13 +77,13 @@ if (/^https?:$/.test(location.protocol)) document.write('<link rel="manifest" hr
     <button class="btn split-main" id="btnScreens" aria-pressed="false" title="Activate screen: turn on the screens (the Main Screen, the Stage and Stream Screens on the screens given to them)"><span class="on-dot" aria-hidden="true"></span><svg class="ic"><use href="#i-screen"/></svg><span class="btn-label tb-label">Activate screen</span></button>
     <button class="btn split-arrow" id="btnScreensPick" aria-haspopup="dialog" aria-expanded="false" aria-label="Activate screen: assign the screens" title="Assign the screens: which screen shows what"><svg class="ic chev"><use href="#i-chev"/></svg></button>
   </div>
-  <!-- 1.4.2: WorshipLink Connect — one QR code for the phone remote, TVs, the stream window and phone cameras (was TV and Phone remote);
+  <!-- 1.4.2: HymnShip Connect — one QR code for the phone remote, TVs, the stream window and phone cameras (was TV and Phone remote);
        1.5.0: the cameras and the lower third link (for OBS) too -->
-  <button class="btn" id="btnConnect" title="WorshipLink Connect: one QR code for phones, tablets and TVs — the remote, the Main Screen or Stage on a TV, the stream, phone cameras — and the cameras and OBS links"><svg class="ic"><use href="#i-qr"/></svg><span class="tb-label" id="btnConnectText">Connect</span></button>
+  <button class="btn" id="btnConnect" title="HymnShip Connect: one QR code for phones, tablets and TVs — the remote, the Main Screen or Stage on a TV, the stream, phone cameras — and the cameras and OBS links"><svg class="ic"><use href="#i-qr"/></svg><span class="tb-label" id="btnConnectText">Connect</span></button>
   <button class="btn x-expert" id="btnLocal" title="Show output fullscreen on this screen"><svg class="ic"><use href="#i-expand"/></svg><span class="btn-label tb-label">Fullscreen here</span></button>
   <button class="btn x-expert" id="btnShare" hidden title="Share another program’s window or a screen (computers only)"><svg class="ic"><use href="#i-share"/></svg><span class="btn-label tb-label" id="btnShareText">Share screen</span></button>
   <!-- 1.0.0: the website only (computers): where to get the desktop app -->
-  <button class="btn x-expert" id="btnDesktop" title="Get the WorshipLink desktop app for this computer" hidden><svg class="ic"><use href="#i-download"/></svg><span class="tb-label" id="btnDesktopText">Desktop app</span></button>
+  <button class="btn x-expert" id="btnDesktop" title="Get the HymnShip desktop app for this computer" hidden><svg class="ic"><use href="#i-download"/></svg><span class="tb-label" id="btnDesktopText">Desktop app</span></button>
   <!-- 1.0.0: the user's manual (help.html), in the website and the desktop app -->
   <button class="btn" id="btnHelp" title="User’s manual (help)"><svg class="ic"><use href="#i-help"/></svg><span class="tb-label">Help</span></button>
   <button class="btn" id="btnSettings" title="Settings"><svg class="ic"><use href="#i-gear"/></svg><span class="tb-label">Settings</span></button>
@@ -110,7 +110,7 @@ if (/^https?:$/.test(location.protocol)) document.write('<link rel="manifest" hr
         <button type="button" class="btn" id="streamToggle">Hide lower third</button>
         <button type="button" class="btn" id="streamHelpOpen">Set up streaming…</button>
       </div>
-      <p class="hint sp-hint"><span id="streamState" class="stream-state"></span>The Zoom/OBS window is the stream in a window of its own, to share in Zoom, Teams or Meet, or to capture in OBS on this computer: their lists show it as “Zoom/OBS — WorshipLink”. It is silent, and Activate screen leaves it alone.</p>
+      <p class="hint sp-hint"><span id="streamState" class="stream-state"></span>The Zoom/OBS window is the stream in a window of its own, to share in Zoom, Teams or Meet, or to capture in OBS on this computer: their lists show it as “Zoom/OBS — HymnShip”. It is silent, and Activate screen leaves it alone.</p>
     </section>
     <details class="sp-more x-expert" id="spMore">
       <summary><span class="sp-more-t">More settings</span><small>Slide shape, the stream’s camera and sound, the lower third</small></summary>
@@ -281,7 +281,7 @@ if (/^https?:$/.test(location.protocol)) document.write('<link rel="manifest" hr
         <select id="songScope" title="Search in">
           <option value="all">All</option><option value="title">Title</option><option value="lyrics">Lyrics</option>
         </select>
-        <button class="btn sm" id="songImport" title="Import songs from WorshipLink or another program (SongSelect, OpenLP, OpenSong, ChordPro, ProPresenter, EasyWorship, plain text)">Import…</button>
+        <button class="btn sm" id="songImport" title="Import songs from HymnShip or another program (SongSelect, OpenLP, OpenSong, ChordPro, ProPresenter, EasyWorship, plain text)">Import…</button>
         <button class="btn sm" id="songNew"><svg class="ic"><use href="#i-plus"/></svg>New song</button>
         <button class="btn sm ghost x-expert" id="songExport" title="Download all songs as a zip in the same format">Export all</button>
         <button class="btn sm ghost x-expert" id="songReport" title="The songs shown on the screens, for the CCLI report">CCLI report…</button>
@@ -467,12 +467,12 @@ if (/^https?:$/.test(location.protocol)) document.write('<link rel="manifest" hr
 
 <!-- Cast help -->
 <!-- 1.4.2: the output on other screens, by QR code (js/remote-host.js). Replaces the 6-digit TV code and Chromecast. -->
-<!-- 1.4.2: WorshipLink Connect (was the TV and Phone remote windows): one QR code, link and PIN for every phone, tablet
+<!-- 1.4.2: HymnShip Connect (was the TV and Phone remote windows): one QR code, link and PIN for every phone, tablet
      and TV — it opens a page where the device chooses what it is for (Main Screen, Stage, Remote, the stream window, a
      camera); then each part with its own link, how many devices are connected and how fast they answer (js/remote-host.js) -->
 <dialog id="connectDialog" class="dialog connect-dialog">
   <form method="dialog">
-    <div class="dlg-head"><h3>WorshipLink Connect</h3><button class="btn icon-only ghost" value="close" formnovalidate title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-head"><h3>HymnShip Connect</h3><button class="btn icon-only ghost" value="close" formnovalidate title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="dlg-body connect-body">
       <div id="connectBox"></div>
       <!-- 1.5.0: the cameras (was Stream → Cameras…): this computer's own, USB cameras and phones, up to 5 (js/cameras.js) -->
@@ -505,7 +505,7 @@ if (/^https?:$/.test(location.protocol)) document.write('<link rel="manifest" hr
     <div class="dlg-head"><h3>Get the desktop app</h3><button class="btn icon-only ghost" value="close" formnovalidate title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="dlg-body cast-help desk-help">
       <p class="desk-lead">The desktop app does what this website does, made for the control computer: it stays signed in, and the Main Screen opens full screen on the projector straight away. The library stays the same one, online.</p>
-      <p class="warn-line" id="deskNoLink" hidden>No download link yet. Whoever looks after WorshipLink puts the desktop app files in a GitHub release (or a Google Drive folder shared as <b>Anyone with the link</b>), adds the link to the website’s <b>js/config.js</b> (<code>desktopLink</code>), then uploads the website again (WorshipLink Setup Guide, step 4).</p>
+      <p class="warn-line" id="deskNoLink" hidden>No download link yet. Whoever looks after HymnShip puts the desktop app files in a GitHub release (or a Google Drive folder shared as <b>Anyone with the link</b>), adds the link to the website’s <b>js/config.js</b> (<code>desktopLink</code>), then uploads the website again (HymnShip Setup Guide, step 4).</p>
       <h4 id="deskForHead">For this computer</h4>
       <div id="deskFor"></div>
       <p class="hint" id="deskNote"></p>
@@ -619,7 +619,7 @@ if (/^https?:$/.test(location.protocol)) document.write('<link rel="manifest" hr
 <!-- Settings -->
 <dialog id="settingsDialog" class="dialog settings-dialog">
   <form method="dialog">
-    <div class="dlg-head"><h3>WorshipLink Settings</h3><span class="dlg-ver" id="appVer"></span><button class="btn icon-only ghost" value="close" formnovalidate title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-head"><h3>HymnShip Settings</h3><span class="dlg-ver" id="appVer"></span><button class="btn icon-only ghost" value="close" formnovalidate title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <!-- 1.4.2: one column, in this order: Theme, Keyboard shortcuts, Library, Slide style, Bible, Church info, Tithes, Data.
          (Output screen moved to the Main Screen and Stage buttons; the Slides settings are part of Slide style.) -->
     <div class="dlg-body settings">
@@ -755,14 +755,14 @@ if (/^https?:$/.test(location.protocol)) document.write('<link rel="manifest" hr
           <p class="pc-head">Library folder on this computer</p>
           <p class="storage-status" id="pcFolderStatus"></p>
           <div class="btn-row" id="pcFolderBtns"></div>
-          <p class="hint">A copy of the library in an ordinary folder, kept up to date one way from the library online. The desktop app and this website (Chrome or Edge) can share it, so this computer downloads the library only once — also after the browser’s data has been cleared. Use the desktop app’s folder, <b>Documents ▸ WorshipLink Library</b>. Don’t put it inside a Google Drive folder on this computer (it would be uploaded again).</p>
+          <p class="hint">A copy of the library in an ordinary folder, kept up to date one way from the library online. The desktop app and this website (Chrome or Edge) can share it, so this computer downloads the library only once — also after the browser’s data has been cleared. Use the desktop app’s folder, <b>Documents ▸ HymnShip Library</b>. Don’t put it inside a Google Drive folder on this computer (it would be uploaded again).</p>
         </div>
       </section>
     </div>
   </form>
 </dialog>
 
-<!-- 1.4.3: Import songs from WorshipLink or another program: choose, check, then import -->
+<!-- 1.4.3: Import songs from HymnShip or another program: choose, check, then import -->
 <dialog id="importDialog" class="dialog wide imp-dialog">
   <form method="dialog">
     <div class="dlg-head"><h3>Import songs</h3><button class="btn icon-only ghost" value="cancel" formnovalidate title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
@@ -774,9 +774,9 @@ if (/^https?:$/.test(location.protocol)) document.write('<link rel="manifest" hr
         <p class="imp-busy" id="impBusy" hidden></p>
       </div>
       <p class="hint">Nothing is uploaded: the files are read on this computer. You check the songs before anything is saved.</p>
-      <h4 class="imp-h">WorshipLink can read</h4>
+      <h4 class="imp-h">HymnShip can read</h4>
       <dl class="imp-formats">
-        <dt>WorshipLink</dt><dd>Its own .txt song files, or the .zip from <b>Export all</b>.</dd>
+        <dt>HymnShip</dt><dd>Its own .txt song files, or the .zip from <b>Export all</b>.</dd>
         <dt>CCLI SongSelect</dt><dd>The lyrics download (.txt, .usr or .bin). The writers, the copyright and the CCLI number come in too.</dd>
         <dt>OpenLP</dt><dd>Songs exported as OpenLyrics (.xml): in OpenLP, File ▸ Export ▸ Song.</dd>
         <dt>OpenSong</dt><dd>The files in its Songs folder.</dd>
@@ -809,7 +809,7 @@ if (/^https?:$/.test(location.protocol)) document.write('<link rel="manifest" hr
       </div>
       <div class="rep-stats" id="repStats"></div>
       <div class="imp-wrap"><table class="wl-table rep-table" id="repTable"></table></div>
-      <p class="hint">A song counts once a day, however many times it goes up, as CCLI counts it, while a screen is on: the Main Screen, the Stage, Fullscreen here, a phone, tablet or TV on Connect, or the live stream. The Preview doesn’t count. WorshipLink sends nothing to CCLI. Type these numbers into CCLI’s reporting page, or keep the file for when CCLI asks.</p>
+      <p class="hint">A song counts once a day, however many times it goes up, as CCLI counts it, while a screen is on: the Main Screen, the Stage, Fullscreen here, a phone, tablet or TV on Connect, or the live stream. The Preview doesn’t count. HymnShip sends nothing to CCLI. Type these numbers into CCLI’s reporting page, or keep the file for when CCLI asks.</p>
     </div>
     <div class="dlg-foot"><button type="button" class="btn ghost" id="repCopy">Copy</button><button type="button" class="btn ghost" id="repCsv"><svg class="ic"><use href="#i-download"/></svg>Download for a spreadsheet (.csv)</button><div class="spacer"></div><button class="btn" value="close" formnovalidate>Close</button></div>
   </form>

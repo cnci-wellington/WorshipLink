@@ -1,9 +1,9 @@
 {
   "id": "camera",
-  "name": "WorshipLink Camera",
-  "short_name": "WL Camera",
+  "name": "HymnShip Camera",
+  "short_name": "HS Camera",
   "start_url": "camera.html",
-  "description": "A phone camera for WorshipLink's live stream",
+  "description": "A phone camera for HymnShip's live stream",
   "scope": "camera",
   "display": "standalone",
   "background_color": "#0f1115",

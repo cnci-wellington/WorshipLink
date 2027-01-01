@@ -1,3 +1,17 @@
+/* HymnShip 1.0.0: a browser that blocks a site's data ("Block all cookies") refuses even a look at localStorage, and the app stayed empty. A stand-in in
+   memory then: everything works, and nothing is remembered once the page is closed (app.js says so once). Here, because this file comes first. */
+(function () {
+  'use strict';
+  function standIn() {
+    var m = {}, has = function (k) { return Object.prototype.hasOwnProperty.call(m, k); };
+    return { getItem: function (k) { return has(k) ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; },
+      clear: function () { m = {}; }, key: function (i) { return Object.keys(m)[i] || null; }, get length() { return Object.keys(m).length; } };
+  }
+  ['localStorage', 'sessionStorage'].forEach(function (n) {
+    try { window[n].getItem('x'); }
+    catch (e) { try { Object.defineProperty(window, n, { value: standIn(), configurable: true }); window.CM_BLOCKED = true; } catch (e2) { /* nothing to be done */ } }
+  });
+})();
 /* Colour themes for the app's own screens (17.7): Dark (as before), Grey, Red, Blue, Light. Chosen per device
    (localStorage 'cm-theme'). Loaded in <head>, before the page is drawn. What the projector, TVs and the stage
    window show is not themed. Kept simple (ES2017) because the phone remote loads it too. */

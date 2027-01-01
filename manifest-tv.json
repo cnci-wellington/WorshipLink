@@ -1,8 +1,8 @@
 {
   "id": "tv",
-  "name": "WorshipLink TV",
-  "short_name": "WL TV",
-  "description": "The TV screen for WorshipLink",
+  "name": "HymnShip TV",
+  "short_name": "HS TV",
+  "description": "The TV screen for HymnShip",
   "start_url": "tv.html",
   "scope": "tv",
   "display": "fullscreen",

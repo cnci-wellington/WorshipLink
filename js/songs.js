@@ -67,9 +67,24 @@
   // How many sections (headers) a song has.
   function sectionCount(sections) { return sections.filter((s, i) => !continues(sections, i)).length; }
 
+  // HymnShip 1.0.0: a file's name has room for 255 characters on Windows and a Mac (on Linux 255 bytes, and é takes two, 神 three), and
+  // the desktop app needs some of it while it saves. A song with fifteen writers didn't fit, and couldn't be saved on a computer. Such a
+  // name is shortened: the writers first, then the title. The whole title and all the writers are then in the file itself (toText).
+  const NAME_ROOM = 180, bytes = s => new TextEncoder().encode(s).length;
+  function shorten(s, room) {
+    if (bytes(s) <= room) return s;
+    let out = '', n = 3;   // (… takes three)
+    for (const ch of s) { n += bytes(ch); if (n > room) break; out += ch; }
+    return out.trim() + '…';
+  }
   function toFilename(song) {
     const clean = s => String(s || '').replace(/[\\/:*?"<>|]+/g, '_').trim();
-    return clean(song.title || 'Untitled') + (song.artist ? ' -by- ' + clean(song.artist) : '') + '.txt';
+    let title = clean(song.title || 'Untitled'), artist = song.artist ? clean(song.artist) : '';
+    if (bytes(title) + bytes(artist) + 6 > NAME_ROOM) {
+      title = shorten(title, artist ? Math.max(NAME_ROOM - 6 - bytes(artist), 110) : NAME_ROOM);
+      artist = shorten(artist, NAME_ROOM - 6 - bytes(title));
+    }
+    return title + (song.artist ? ' -by- ' + artist : '') + '.txt';
   }
 
   function fromFile(fileName, text) {

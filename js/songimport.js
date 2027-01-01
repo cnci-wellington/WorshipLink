@@ -2,11 +2,11 @@
    CMSongImport.read(items) takes [{ file: File|Blob, path: 'folder/name.ext' }] and gives
      { songs: [{ song, from, note, file }], bibles: [{ name, bytes }], unreadable: [{ file, from, why }], ignored }
    Each file is looked inside (its name and folder don't matter), and read as
-     WorshipLink .txt (and the .zip from Export all) · CCLI SongSelect (.txt, .usr) · OpenLyrics (.xml: OpenLP and others)
+     HymnShip .txt (and the .zip from Export all) · CCLI SongSelect (.txt, .usr) · OpenLyrics (.xml: OpenLP and others)
      · OpenSong · ChordPro (the chords are left out) · ProPresenter 6 and 5 (.pro6, .pro5) and its plain-text export
      · EasyWorship 6 and 7 (Songs.db and SongWords.db in its Data folder) · plain text (a blank line starts a new slide,
      the file name becomes the title).
-   A song is { title, artist, key, ccli, copyright, sections: [{ label, lines }] }, as CMSongs reads WorshipLink's files:
+   A song is { title, artist, key, ccli, copyright, sections: [{ label, lines }] }, as CMSongs reads HymnShip's files:
    one entry per slide group, and parts of one section follow each other with the same label.
    ProPresenter 7 (.pro) files are a binary format: they are named as files that can't be read, with what to do instead. */
 (function () {
@@ -24,7 +24,7 @@
   const titleFromName = p => CMSongs.parseFilename(baseName(p).replace(/\.[a-z0-9]{1,9}$/i, '') + '.txt');
   const joinNames = list => [...new Set(list.flatMap(x => String(x || '').split(/\s*[|;]\s*|,\s+/)).map(tidy).filter(Boolean))].join(', ');
 
-  // Section names: the usual English ones become WorshipLink's own spelling ("pre chorus 2" → "Pre-Chorus 2");
+  // Section names: the usual English ones become HymnShip's own spelling ("pre chorus 2" → "Pre-Chorus 2");
   // a few other languages are recognised as headers and kept as written.
   const CANON = { 'pre-chorus': 'Pre-Chorus', 'prechorus': 'Pre-Chorus', 'pre chorus': 'Pre-Chorus', 'post-chorus': 'Post-Chorus',
     'postchorus': 'Post-Chorus', 'post chorus': 'Post-Chorus', chorus: 'Chorus', verse: 'Verse', bridge: 'Bridge', tag: 'Tag',
@@ -369,13 +369,13 @@
     return songs.map((x, k) => ({ song: makeSong({ title: x.title || (songs.length > 1 ? `${name.title} ${k + 1}` : name.title), artist: joinNames(x.artists),
       key: x.key, ccli: x.ccli, copyright: x.copyright, sections: x.sections }), from: 'ChordPro', note: chords ? 'chords left out' : '' }));
   }
-  // WorshipLink's own .txt ([Verse 1] headers, Title:/Artist:/Key:/CCLI: lines), or plain words: a blank line starts a
+  // HymnShip's own .txt ([Verse 1] headers, Title:/Artist:/Key:/CCLI: lines), or plain words: a blank line starts a
   // new slide and the file name gives the title (headers written as plain lines, "Verse 1", are read as headers).
   function readText(text, path) {
     const t = String(text);
     if (/^\s*\[[^\]\n]{1,40}\]\s*$/m.test(t) || /^\s*(title|artist)\s*:/im.test(t.split(/\n\s*\n/)[0] || '')) {
       const song = CMSongs.fromFile(baseName(path).replace(/\.[a-z0-9]{1,9}$/i, '') + '.txt', t);
-      return [{ song: makeSong(song), from: 'WorshipLink', note: '' }];
+      return [{ song: makeSong(song), from: 'HymnShip', note: '' }];
     }
     const name = titleFromName(path);
     return [{ song: makeSong({ title: name.title, artist: name.artist, sections: sectionsFromLines(t.replace(/\r\n?/g, '\n').split('\n')) }), from: 'Text', note: '' }];
@@ -522,7 +522,7 @@
       if (n === 'song' && kid(root, 'lyrics')) return { songs: readOpenSong(doc, name) };
       if (n === 'rvpresentationdocument') return { songs: readProPresenter(doc, name) };
       if (n === 'xmlbible' || n === 'bible' || n === 'osis' || n === 'biblebooks') return { bible: true };
-      return { problem: 'Not a song file that WorshipLink knows', from: 'XML' };
+      return { problem: 'Not a song file that HymnShip knows', from: 'XML' };
     }
     if (/^\s*\[File\]/i.test(start) || (/^\[S\s*A?\d+\]/im.test(text) && /^Words=/m.test(text))) return { songs: readUsr(text, name) };
     if (isChordPro(text) || /^(cho|chopro|chordpro|crd|chord|onsong)$/.test(e)) return { songs: readChordPro(text, name) };

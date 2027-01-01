@@ -42,7 +42,7 @@
       const u = new URL(String(text).trim(), location.href);
       const p = new URLSearchParams(u.hash.slice(1) || u.search.slice(1));
       let id = p.get('id') || '', pin = p.get('pin') || '';
-      // 1.4.2: WorshipLink Connect's code: the cameras' link and PIN are in it (cid, cpin); the camera page is next to it
+      // 1.4.2: HymnShip Connect's code: the cameras' link and PIN are in it (cid, cpin); the camera page is next to it
       if (/\/connect(\.html)?\/?$/.test(u.pathname)) {
         id = p.get('cid') || ''; pin = p.get('cpin') || '';
         if (!/^cmc-[a-z0-9]{6,}$/.test(id) || !/^\d{4}$/.test(pin)) return null;
@@ -85,7 +85,7 @@
   let want = 0;                     // the camera this phone is sending as (or should take back): 0 = not sending
   let slots = [], choice = 0, tries = 0, retryTimer = null, setupTimer = null, lastMsg = 0, wakeLock = null, iceTimer = null, connTimer = null, starting = false;
   if (link && live && live.id === link.id && Date.now() - live.t < HOLD) want = live.n;   // take its camera back
-  // 1.4.2: WorshipLink Connect passes the camera chosen there (…&cam=3): this phone asks for it (taking it over from a
+  // 1.4.2: HymnShip Connect passes the camera chosen there (…&cam=3): this phone asks for it (taking it over from a
   // phone that dropped off, too)
   let wantFromLink = false;
   if (link && !want) { const c = +new URLSearchParams(location.hash.slice(1)).get('cam'); if (c >= 1 && c <= 5) { want = c; wantFromLink = true; } }
@@ -120,7 +120,7 @@
     const c = slots.find(s => s.n === choice);
     $('#startBtn').disabled = !c;
     $('#startBtn').textContent = !c ? 'All cameras are in use' : (c.state === 'away' ? 'Take over Camera ' : 'Start Camera ') + c.n + (c.name ? ' · ' + c.name : '');
-    $('#pickErr').textContent = c ? '' : 'Ask whoever runs the computer to free a camera (Cameras → Disconnect, or set one to Phone).';
+    $('#pickErr').textContent = c ? '' : 'Ask whoever runs the computer to free a camera (Connect → Cameras: Disconnect, or set one to Phone).';
   }
   function showPick(note) {
     screen('pickScreen');
@@ -140,8 +140,8 @@
 
   /* ---------- Connection ---------- */
   let viaSite = false;   // 1.4.2: a Wi-Fi code used in the home-screen app (through the internet)
-  const NOT_ANSWERING_ = LANMODE ? 'The computer isn’t answering — is WorshipLink open on it, and this phone on the same Wi-Fi?'
-    : 'The computer isn’t answering — is WorshipLink open, with the internet?';
+  const NOT_ANSWERING_ = LANMODE ? 'The computer isn’t answering — is HymnShip open on it, and this phone on the same Wi-Fi?'
+    : 'The computer isn’t answering — is HymnShip open, with the internet?';
   const notAnswering = () => (viaSite ? 'The computer isn’t answering through the internet. No internet there? Scan the Wi-Fi code with the phone’s own Camera app instead.' : NOT_ANSWERING_);
   const conf = () => (window.CM_CONFIG && CM_CONFIG.peer ? Object.assign({}, CM_CONFIG.peer, { debug: 0 }) : { debug: 0 });
   function send(o) { try { if (conn && conn.open) conn.send(JSON.stringify(o)); } catch (e) { /* ignore */ } }
@@ -276,7 +276,7 @@
     if (m.t === 'welcome') {
       ready = true; tries = 0; clearTimeout(setupTimer); $('#pickErr').textContent = '';
       const church = String(m.church || '').trim();
-      $('#church').textContent = church ? church + ' · camera' : 'WorshipLink camera';
+      $('#church').textContent = church ? church + ' · camera' : 'HymnShip camera';
       if (church && church !== link.church) { link.church = church; saveLink(link); }
       setConn('ok', 'Connected');
       slots = m.slots || [];
@@ -318,6 +318,7 @@
     const k = e && e.name;
     return k === 'NotAllowedError' || k === 'SecurityError' ? 'The camera was not allowed. Allow the camera (and microphone, for sound) for this page in the phone’s settings, then tap Start again.'
       : k === 'NotReadableError' || k === 'AbortError' ? 'The camera is in use by another app. Close it, then tap Start again.'
+      : k === 'NotFoundError' || k === 'OverconstrainedError' ? 'No camera was found on this device.'
         : 'The camera could not start (' + ((e && e.message) || k || 'unknown') + ').';
   }
   async function getCamera() {
@@ -541,7 +542,8 @@
     catch (e) {
       if (scanTok !== tok) return;
       scanTok = null;
-      $('#startErr').textContent = e.name === 'NotAllowedError' ? 'The camera was not allowed. Allow it in the phone settings, or paste the link instead.' : (e.message || 'The camera could not start');
+      $('#startErr').textContent = e.name === 'NotAllowedError' ? 'The camera was not allowed. Allow it in the phone settings, or paste the link instead.'
+        : e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? 'No camera was found on this device: paste the link instead.' : (e.message || 'The camera could not start');
       updateTip(); return;
     }
     if (scanTok !== tok) { st.getTracks().forEach(t => t.stop()); return; }
@@ -556,7 +558,7 @@
         cv.width = Math.round(v.videoWidth * k); cv.height = Math.round(v.videoHeight * k);
         ctx.drawImage(v, 0, 0, cv.width, cv.height);
         const code = window.jsQR(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, { inversionAttempts: 'dontInvert' });
-        if (code && code.data) { const l = parseLink(code.data); if (l) { if (navigator.vibrate) navigator.vibrate(60); useLink(l); return; } $('#startErr').textContent = 'That QR code is not a WorshipLink camera code (Stream → Cameras…).'; }
+        if (code && code.data) { const l = parseLink(code.data); if (l) { if (navigator.vibrate) navigator.vibrate(60); useLink(l); return; } $('#startErr').textContent = 'That QR code is not a HymnShip code. On the computer: click Connect, then scan the code it shows.'; }
       }
       scanRaf = requestAnimationFrame(tick);
     };
@@ -572,7 +574,7 @@
     // 1.4.2: in the home-screen app a desktop app's Wi-Fi code is used here, through the internet, with the same code:
     // such an app can't open the computer's own page (an iPhone opens it inside the app, which refuses the computer's
     // certificate: "nothing happens")
-    if (l.url && !(l.wifi && standalone)) { location.href = l.url; return; }   // another WorshipLink website's camera page, or the computer's
+    if (l.url && !(l.wifi && standalone)) { location.href = l.url; return; }   // another HymnShip website's camera page, or the computer's
     viaSite = !!l.url;
     $('#viaNote').hidden = !viaSite;
     link = { id: l.id, pin: l.pin, from: location.hash.length > 1 ? location.hash : '' };
@@ -586,18 +588,18 @@
   }
   $('#scanBtn').onclick = startScan;
   $('#scanStop').onclick = stopScan;
-  $('#linkGo').onclick = () => { const l = parseLink($('#linkInput').value); if (!l) { $('#startErr').textContent = 'That is not a camera link. On the computer: Connect → scan its code (or Copy link under a camera).'; return; } useLink(l); };
+  $('#linkGo').onclick = () => { const l = parseLink($('#linkInput').value); if (!l) { $('#startErr').textContent = 'That is not a HymnShip link. On the computer: Connect → Copy link, or scan its code.'; return; } useLink(l); };
 
   /* ---------- Start ---------- */
-  document.querySelectorAll('.app-ver').forEach(p => { p.textContent = 'WorshipLink ' + (window.CM_VERSION || ''); });
+  document.querySelectorAll('.app-ver').forEach(p => { p.textContent = 'HymnShip ' + (window.CM_VERSION || ''); });
   if (LANMODE) {
     // the Wi-Fi page: no home-screen shortcut (the page comes from the computer, with its own certificate)
     ['#scStart', '#scPick'].forEach(q => { const b = $(q); if (!b) return; b.hidden = false; b.className = 'lan-note';
       b.innerHTML = '<b>Straight from the computer, over the Wi-Fi.</b> No internet needed. No shortcut for this page: next time, scan the <b>Wi-Fi</b> code again (Connect on the computer).'; });
-  } else if (window.CMShortcut) { CMShortcut.mount($('#scStart'), 'WorshipLink Camera', 'icons/camera-192.png'); CMShortcut.mount($('#scPick'), 'WorshipLink Camera', 'icons/camera-192.png'); }
+  } else if (window.CMShortcut) { CMShortcut.mount($('#scStart'), 'HymnShip Camera', 'icons/camera-192.png'); CMShortcut.mount($('#scPick'), 'HymnShip Camera', 'icons/camera-192.png'); }
   if (!LANMODE && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('camera-sw.js', { scope: './camera' }).catch(() => {});
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    showStart('This page can’t use the camera here: open it from your WorshipLink website (https).', true);
+    showStart('This page can’t use the camera here: open it from your HymnShip website (https).', true);
     $('#scanBtn').disabled = true;
   } else if (!LANMODE && typeof Peer === 'undefined') showStart('The connection library did not load — check the internet, then reload.', true);
   else if (link) { screen('pickScreen'); $('#slotList').innerHTML = '<p class="hint">Connecting to the computer…</p>'; updateTip(); connect(); }

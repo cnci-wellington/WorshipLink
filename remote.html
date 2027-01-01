@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d0f12">
-<title>Remote — WorshipLink</title>
+<title>Remote — HymnShip</title>
 <link rel="icon" href="icons/remote-favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="icons/remote-192.png" sizes="192x192">
 <!-- Installable as its own app (Android: ⋮ → Install app / Add to Home screen; iPhone: Share → Add to Home Screen) -->
@@ -12,8 +12,8 @@
 <link rel="apple-touch-icon" href="icons/remote-apple-touch.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="WL Remote">
-<meta name="application-name" content="WorshipLink Remote">
+<meta name="apple-mobile-web-app-title" content="HS Remote">
+<meta name="application-name" content="HymnShip Remote">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="js/version.js"></script>
 <script src="js/theme.js"></script>
@@ -34,7 +34,7 @@
 </svg>
 <header class="top">
   <span class="dot" id="dot"></span>
-  <b id="church">WorshipLink</b>
+  <b id="church">HymnShip</b>
   <span class="conn" id="conn">Connecting…</span>
   <button class="pair-btn theme-btn" id="themeBtn" title="Change the colours" aria-label="Change the colours"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
   <button class="pair-btn" id="pairChange" title="Connect to a different computer" aria-label="Connect to a different computer" hidden>⇄</button>
@@ -42,7 +42,7 @@
 
 <!-- The start (1.0.0, seventh round: every time, not only the first): scan the QR code from the control computer, or paste its link -->
 <section id="pairScreen" class="pin-screen" hidden>
-  <h2>Connect to WorshipLink</h2>
+  <h2>Connect to HymnShip</h2>
   <!-- 1.4.0: the computer this phone used last, one tap away (the link and PIN are kept on the phone) -->
   <button class="big primary wide" id="lastBtn" hidden></button>
   <p>On the control computer, click <b>Connect</b> and scan the QR code it shows: its <b>Wi-Fi</b> code (this phone on the same Wi-Fi as the computer) or its <b>Internet</b> code.</p>
@@ -62,7 +62,7 @@
 
 <!-- PIN / connect screen -->
 <section id="pinScreen" class="pin-screen" hidden>
-  <h2>Connect to WorshipLink</h2>
+  <h2>Connect to HymnShip</h2>
   <p>Enter the 4-digit PIN shown on the control computer (Connect).</p>
   <input id="pinInput" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="••••">
   <button class="big primary" id="pinGo">Connect</button>

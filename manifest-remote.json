@@ -1,8 +1,8 @@
 {
   "id": "remote",
-  "name": "WorshipLink Remote",
-  "short_name": "WL Remote",
-  "description": "Phone remote for WorshipLink",
+  "name": "HymnShip Remote",
+  "short_name": "HS Remote",
+  "description": "Phone remote for HymnShip",
   "start_url": "remote.html",
   "scope": "remote",
   "display": "standalone",

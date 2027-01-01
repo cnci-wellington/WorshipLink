@@ -1,14 +1,14 @@
 /* Google Drive library — the only source of songs, Bibles, backgrounds, schedules and the shared slide style.
    Drive layout (created by the app in the church account's "My Drive"):
-     WorshipLink/Songs/*.txt          one song per file ("Title -by- Artist.txt")
-     WorshipLink/Bibles/*.xml.gz      Bible translations (gzip-compressed XML; the file name is the short name)
-     WorshipLink/Backgrounds/*.jpg    background images
-     WorshipLink/Schedules/*.json     service schedules (the open one saves itself and syncs to every device)
-     WorshipLink/Custom/*.json        custom slides (announcements: text and pictures)
-     WorshipLink/Videos/*             the videos those custom slides play (every device keeps a copy)
-     WorshipLink/Templates/*.json     schedule templates: a schedule to start a new one from (17.5)
-     WorshipLink/Reports/*.json       the songs each computer showed, one file a month each, for the CCLI report (1.4.3)
-     WorshipLink/settings.json        shared slide style
+     HymnShip/Songs/*.txt          one song per file ("Title -by- Artist.txt")
+     HymnShip/Bibles/*.xml.gz      Bible translations (gzip-compressed XML; the file name is the short name)
+     HymnShip/Backgrounds/*.jpg    background images
+     HymnShip/Schedules/*.json     service schedules (the open one saves itself and syncs to every device)
+     HymnShip/Custom/*.json        custom slides (announcements: text and pictures)
+     HymnShip/Videos/*             the videos those custom slides play (every device keeps a copy)
+     HymnShip/Templates/*.json     schedule templates: a schedule to start a new one from (17.5)
+     HymnShip/Reports/*.json       the songs each computer showed, one file a month each, for the CCLI report (1.4.3)
+     HymnShip/settings.json        shared slide style
    Permission: "drive.file" — the app only sees files it created itself (no Google review needed).
    Sign-in:
      • desktop app  → window.cmDesktop (signs in through the system browser and stays signed in)
@@ -22,9 +22,10 @@
   const API = GBASE + '/drive/v3';
   const UP = GBASE + '/upload/drive/v3';
   const FOLDER = 'application/vnd.google-apps.folder';
-  // The library folder in My Drive is "WorshipLink". The app sees only folders and files it made itself (drive.file), so a
-  // folder made by hand in Google Drive is never used.
-  const ROOT_NAMES = ['WorshipLink'];
+  // The library folder in My Drive is "HymnShip"; up to 1.0.6 it was "WorshipLink", and a church that has that one goes
+  // on with it. The app sees only folders and files it made itself (drive.file), so a folder made by hand in Google Drive
+  // is never used.
+  const ROOT_NAMES = ['HymnShip', 'WorshipLink'];
   let rootName = ROOT_NAMES[0];   // the name of the library folder in use (for messages and Settings)
   const DIRS = { songs: 'Songs', bibles: 'Bibles', schedules: 'Schedules', backgrounds: 'Backgrounds', custom: 'Custom', videos: 'Videos', templates: 'Templates', reports: 'Reports' };
   const TOKEN_KEY = 'cm-gdrive-token', STATE_KEY = 'cm-gdrive-state';
@@ -161,7 +162,7 @@
   }
 
   // 1.4.0: signs out this device only. The browser no longer withdraws the access at Google (oauth2.revoke): that took
-  // WorshipLink's access away from every computer and phone signed in to the church's account, not just this one.
+  // HymnShip's access away from every computer and phone signed in to the church's account, not just this one.
   async function signOut() {
     const d = desktop();
     if (d) { try { await d.googleSignOut(); } catch (e) { /* ignore */ } }
@@ -199,9 +200,9 @@
         headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}), ...((opts && opts.json) ? { 'Content-Type': 'application/json' } : {}) } });
       if (raw && res.ok) return new Uint8Array(await res.arrayBuffer());
       const text = await res.text();
-      let j = null; try { j = JSON.parse(text); } catch (e) { /* not JSON: not a WorshipLink library */ }
+      let j = null; try { j = JSON.parse(text); } catch (e) { /* not JSON: not a HymnShip library */ }
       if (!res.ok || !j) {
-        const msg = j && j.error ? j.error : res.status === 404 || !j ? 'No WorshipLink library at this address' : 'Cloudflare: ' + res.status;
+        const msg = j && j.error ? j.error : res.status === 404 || !j ? 'No HymnShip library at this address' : 'Cloudflare: ' + res.status;
         if (res.status === 401) throw new AuthError(msg);
         throw new CloudError(msg, res.status, j || {});
       }
@@ -395,16 +396,16 @@
     return c.id;
   }
   const binMessage = name => `The “${name}” folder${name === rootName ? '' : ` (in ${rootName})`} is in the Google Drive bin`;
-  // The library folder "WorshipLink", or a new one. A WorshipLink folder in the bin stops here (read-only with a message)
-  // rather than a new, empty folder being made (17.7.6).
+  // The library folder "HymnShip" (or "WorshipLink", HymnShip 1.0.0), or a new one. One in the bin stops here (read-only with a
+  // message) rather than a new, empty folder being made (17.7.6); one that is there comes before one in the bin.
   async function findRoot() {
-    for (const name of ROOT_NAMES) {
-      const live = `name='${qs(name)}' and mimeType='${FOLDER}' and trashed=false and 'root' in parents`;
-      const r = await api('GET', `${API}/files?q=${q(live)}&fields=files(id,name)&orderBy=createdTime&spaces=drive`);
-      if (r.files.length) { rootName = name; return r.files[0].id; }
-      const binned = `name='${qs(name)}' and mimeType='${FOLDER}' and trashed=true and 'root' in parents`;
-      const t = await api('GET', `${API}/files?q=${q(binned)}&fields=files(id)&spaces=drive`);
-      if (t.files.length) { rootName = name; throw new LibraryGoneError(binMessage(name)); }
+    for (const trashed of ['false', 'true']) for (const name of ROOT_NAMES) {
+      const query = `name='${qs(name)}' and mimeType='${FOLDER}' and trashed=${trashed} and 'root' in parents`;
+      const r = await api('GET', `${API}/files?q=${q(query)}&fields=files(id,name)&orderBy=createdTime&spaces=drive`);
+      if (!r.files.length) continue;
+      rootName = name;
+      if (trashed === 'true') throw new LibraryGoneError(binMessage(name));
+      return r.files[0].id;
     }
     const c = await api('POST', `${API}/files?fields=id`, JSON.stringify({ name: ROOT_NAMES[0], mimeType: FOLDER, parents: ['root'] }), { 'Content-Type': 'application/json' });
     rootName = ROOT_NAMES[0];
@@ -937,15 +938,16 @@
   }
 
   /* ---------- 1.2.0: the weekly backup ----------
-     "WorshipLink Restore" in My Drive: a copy of the whole library folder (settings.json, Songs, Bibles, Backgrounds,
+     "HymnShip Restore" in My Drive: a copy of the whole library folder (settings.json, Songs, Bibles, Backgrounds,
      Custom, Videos, Schedules, Templates) made by Google Drive itself (files.copy: nothing is downloaded or uploaded),
-     with backup.json saying when. A new copy is made in "WorshipLink Restore (new)"; only when it is complete does the
+     with backup.json saying when. A new copy is made in "HymnShip Restore (new)"; only when it is complete does the
      old backup go to the bin and the new one take its name, so a copy cut off half way never replaces a good one.
      restoreBackup() (Settings → Library → Restore…, the word "restore" typed) makes the library the same as the backup:
      what differs or is missing is copied back (dated now, so every device fetches it), what the backup doesn't have
      goes to the Google Drive bin — so even a restore can be undone for 30 days. restoreFromFiles() does the same from
-     the desktop app's own backup (Documents ▸ WorshipLink Restore), through the usual saving (Offline mode too). */
-  const BACKUP = 'WorshipLink Restore', BACKUP_NEW = 'WorshipLink Restore (new)', BACKUP_INFO = 'backup.json';
+     the desktop app's own backup (Documents ▸ HymnShip Restore), through the usual saving (Offline mode too). */
+  const BACKUP = 'HymnShip Restore', BACKUP_NEW = 'HymnShip Restore (new)', BACKUP_INFO = 'backup.json';
+  const BACKUP_BEFORE = 'WorshipLink Restore';   // HymnShip 1.0.0: a backup made up to 1.0.6 counts until the next one takes its place
   const BACKUP_KEYS = ['root', ...Object.keys(DIRS)];
   const jsonHead = { 'Content-Type': 'application/json' };
   async function rootFolders(name) {
@@ -965,6 +967,7 @@
     } while (page);
     return map;
   }
+  const backupFolders = async () => [...await rootFolders(BACKUP), ...await rootFolders(BACKUP_BEFORE)];
   const newFolder = async (name, parent) => (await api('POST', `${API}/files?fields=id`, JSON.stringify({ name, mimeType: FOLDER, parents: [parent] }), jsonHead)).id;
   const toBin = id => api('PATCH', `${API}/files/${id}?fields=id`, JSON.stringify({ trashed: true }), jsonHead);
   const copyFile = (id, name, parent, dated) => api('POST', `${API}/files/${id}/copy?fields=id`,
@@ -972,7 +975,7 @@
   async function backupInfo() {
     if (localOnly) return null;
     if (cloud) { const r = await capi('backup'); return { made: r.made || 0, files: r.files || 0, by: r.by || '' }; }
-    const f = (await rootFolders(BACKUP))[0];
+    const f = (await backupFolders())[0];
     if (!f) return { made: 0 };
     const e = (await listIn(f.id)).get(BACKUP_INFO);
     if (!e) return { made: 0, files: 0 };
@@ -1016,11 +1019,11 @@
       if (err && err.name === 'CancelledError') await toBin(nf).catch(() => {});   // stopped: the part made goes to the bin
       throw err;
     }
-    const info = { app: 'WorshipLink', made: Date.now(), by: by || '', files: n };
+    const info = { app: 'HymnShip', made: Date.now(), by: by || '', files: n };
     const boundary = 'cm' + Math.random().toString(36).slice(2);
     const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: BACKUP_INFO, parents: [nf], mimeType: 'application/json' })}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(info, null, 1)}\r\n--${boundary}--`;
     await api('POST', `${UP}/files?uploadType=multipart&fields=id`, body, { 'Content-Type': `multipart/related; boundary=${boundary}` });
-    for (const f of await rootFolders(BACKUP)) await toBin(f.id);
+    for (const f of await backupFolders()) await toBin(f.id);
     await api('PATCH', `${API}/files/${nf}?fields=id`, JSON.stringify({ name: BACKUP }), jsonHead);
     return info;
   }
@@ -1036,7 +1039,7 @@
       return { copied: r.copied, binned: r.binned };
     }
     const tell = progress || (() => {});
-    const b = (await rootFolders(BACKUP))[0];
+    const b = (await backupFolders())[0];
     if (!b) throw new Error('There is no backup in Google Drive yet');
     const d = await ensureFolders();
     verifiedAt = 0; await verifyFolders(d);

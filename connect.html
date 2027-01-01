@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d0f12">
 <meta name="referrer" content="no-referrer">
-<title>WorshipLink Connect</title>
-<!-- 1.4.2: WorshipLink Connect, on the phone, tablet or TV. The QR code in WorshipLink → Connect opens this page with the
+<title>HymnShip Connect</title>
+<!-- 1.4.2: HymnShip Connect, on the phone, tablet or TV. The QR code in HymnShip → Connect opens this page with the
      computer's link and PIN after the # (never sent anywhere); here the device chooses what it is for, and goes there:
        Main Screen or Stage   the TV page (a TV, a tablet on a music stand)
        Remote                 the phone remote
@@ -51,8 +51,8 @@ a.cam.last{border-color:#6b5a2e}
 <main>
   <div class="sec" id="secure" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="where"></span></div>
   <div class="brand">
-    <svg viewBox="0 0 512 512" aria-hidden="true"><g fill="currentColor"><path d="M245.1,234.6 L343.2,170.6 L326.8,145.4 L228.7,209.5 Z"/><path d="M228.7,302.5 L326.8,366.6 L343.2,341.4 L245.1,277.4 Z"/><circle cx="335" cy="158" r="52"/><circle cx="335" cy="354" r="52"/><path fill-rule="evenodd" d="M121,256 a64,64 0 1,0 128,0 a64,64 0 1,0 -128,0 Z M174,212 L196,212 L196,232 L217,232 L217,254 L196,254 L196,296 L174,296 L174,254 L153,254 L153,232 L174,232 Z"/></g></svg>
-    <div><h1>WorshipLink Connect</h1><div class="church" id="church"></div></div>
+    <svg viewBox="52 50 408 424" aria-hidden="true"><g fill="currentColor"><path fill-rule="evenodd" d="M264 58C350 146 402 236 418 314L264 334ZM308 180h26v38h30v26h-30v66h-26v-66h-30v-26h30z"/><path d="M236 112C204 192 156 262 100 306L236 328ZM247 384C208 354 142 342 62 353C69 390 80 418 96 440C158 430 212 440 247 464ZM265 384C304 354 370 342 450 353C443 390 432 418 416 440C354 430 300 440 265 464Z"/></g></svg>
+    <div><h1>HymnShip Connect</h1><div class="church" id="church"></div></div>
   </div>
 
   <div id="choose" hidden>
@@ -76,7 +76,7 @@ a.cam.last{border-color:#6b5a2e}
     </div>
   </div>
 
-  <p class="hint none" id="nolink" hidden>Scan the QR code in <b>WorshipLink → Connect</b> on the computer to choose what this device is for.</p>
+  <p class="hint none" id="nolink" hidden>Scan the QR code in <b>HymnShip → Connect</b> on the computer to choose what this device is for.</p>
   <p class="hint" id="foot" hidden></p>
 </main>
 <script>
@@ -150,7 +150,7 @@ a.cam.last{border-color:#6b5a2e}
     box.appendChild(a); any = true;
   });
   box.hidden = !any;
-  if (cams.length && !any) { $('camNote').hidden = false; $('camNote').textContent = 'Phone cameras need the secure link: scan the QR code again (WorshipLink → Connect).'; }
+  if (cams.length && !any) { $('camNote').hidden = false; $('camNote').textContent = 'Phone cameras need the secure link: scan the QR code again (HymnShip → Connect).'; }
 
   $('secure').hidden = false;
   $('where').textContent = (secure ? 'Secure link · ' : '') + location.host;

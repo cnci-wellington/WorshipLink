@@ -246,7 +246,7 @@
           const raw = new Uint8Array(await blob.slice(st, st + csize).arrayBuffer());
           if (method === 0) return raw;
           if (method === 8) return inflateRaw(raw);
-          throw new Error('This zip file uses a kind of packing WorshipLink can\u2019t open');
+          throw new Error('This zip file uses a kind of packing HymnShip can\u2019t open');
         }
       });
     }

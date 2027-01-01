@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 WorshipLink
+Copyright (c) 2026 HymnShip
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -23,5 +23,6 @@ SOFTWARE.
 Third-party parts keep their own licences (church-app/vendor/LICENSES.txt: PeerJS,
 QR code libraries),
 Electron and Chromium (the licence files beside each desktop app), and the Linux package's
-install scripts from electron-builder (MIT, worshiplink-desktop/build/linux). The King James
-Version text is in the public domain.
+install scripts from electron-builder (MIT, hymnship-desktop/build/linux). The King James
+Version text isn't covered by this licence: it is in the public domain in most countries,
+and in the United Kingdom the Crown has the rights.

@@ -1,4 +1,4 @@
-/* 1.0.0: the TV page installed as an app (WorshipLink TV). Like remote-sw.js: always the website's newest version
+/* 1.0.0: the TV page installed as an app (HymnShip TV). Like remote-sw.js: always the website's newest version
    when online — network first — and the last copy offline. Scope: tv… only, so a TV doesn't download the presenter. */
 const CACHE = 'worshiplink-tv-v1';
 self.addEventListener('install', () => self.skipWaiting());
