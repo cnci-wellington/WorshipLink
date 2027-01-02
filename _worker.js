@@ -18,7 +18,7 @@ const MAX_FILE = 20 * 1048576;   // 1.0.0: 20 MB as Windows counts it (it was 20
 const DEFAULT_PW = '1234';   // the largest file the library takes (videos): 20 MB
 const DIRS = ['root', 'songs', 'bibles', 'schedules', 'backgrounds', 'custom', 'videos', 'templates', 'reports'];
 const KEEP_BIN_MS = 30 * 86400e3;
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 // 1.0.1: small files can be read together, at most this many in one request (GET /api/files?blobs=a,b,…). The answers to
 // list and revs say so ("bulk"), so a device only asks a website that can.
 const BULK = 40, BULK_PART = 262144;
@@ -93,8 +93,7 @@ async function api(req, env, url) {
   const db = env.LIBRARY;
   const path = url.pathname.replace(/^\/api\/?/, '');
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-  // (app: WorshipLink, the name up to 1.0.6: a desktop app that old connects only to a server that says so)
-  if (!db) return path === 'hello' ? json({ app: 'WorshipLink', version: VERSION, db: false }) : fail(503, 'No library database is linked to this website yet (Settings → Bindings → D1 database, named LIBRARY)');
+  if (!db) return path === 'hello' ? json({ app: 'HymnShip', version: VERSION, db: false }) : fail(503, 'No library database is linked to this website yet (Settings → Bindings → D1 database, named LIBRARY)');
   await setup(db);
   const hash = await getMeta(db, 'pw');
   const mode = (await getMeta(db, 'mode')) || 'readonly';
@@ -104,7 +103,7 @@ async function api(req, env, url) {
   // ---- No password needed ----
   if (path === 'hello') {
     const used = await db.prepare('SELECT COALESCE(SUM(size), 0) AS b, COUNT(*) AS n FROM files WHERE binned = 0').first();
-    return json({ app: 'WorshipLink', version: VERSION, db: true, ready: true, defaultPw: !hash, mode, signedIn: !!me, device: me ? me.id : '', used: used.b, files: used.n, name: (await getMeta(db, 'name')) || '' });
+    return json({ app: 'HymnShip', version: VERSION, db: true, ready: true, defaultPw: !hash, mode, signedIn: !!me, device: me ? me.id : '', used: used.b, files: used.n, name: (await getMeta(db, 'name')) || '' });
   }
   if (path === 'setup' && req.method === 'POST') {   // the first computer may choose the password (while it is still 1234)
     if (hash) return fail(409, 'This library has a password already');

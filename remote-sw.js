@@ -1,7 +1,7 @@
 /* Phone remote installed as an app ("Install app" / "Add to Home Screen", and the Android / iPhone apps, which open
    the same page). Always the website's newest version when online — network first — and the last copy offline.
    Scope: remote… only, so phones don't download the presenter itself. */
-const CACHE = 'church-remote-v1';
+const CACHE = 'hymnship-remote-v1';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

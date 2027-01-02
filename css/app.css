@@ -527,9 +527,28 @@ body.readonly #pvEdit, body.readonly #schedSave { opacity: .5; }
 .sched-state.ok { color: var(--t-7fd69b); }
 .sched-state.busy { color: var(--accent); }
 .sched-state.ro { color: var(--t-f0b968); }
-.sched-foot { flex: none; padding: 6px 8px; border-top: 1px solid var(--line); }
-.sched-foot .btn { width: 100%; justify-content: center; }
-body.sched-ro .sched-foot .btn { opacity: .5; }
+.sched-foot { flex: none; display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--line); }
+.sched-foot .btn { flex: 1 1 auto; min-width: 0; justify-content: center; }
+.sched-foot #schedPrint { flex: 0 1 auto; }   /* 1.0.1 */
+body.sched-ro .sched-foot #schedSection { opacity: .5; }
+/* 1.0.1: Print schedule */
+.sp-lead { margin: 0 0 12px; }
+.sp-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#schedPrintDialog label.sp-pick { position: relative; display: flex; flex-direction: column; gap: 10px; align-items: stretch; margin: 0; padding: 14px 14px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+#schedPrintDialog .sp-pick:hover { border-color: var(--muted); }
+#schedPrintDialog .sp-pick:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.sp-pick:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+#schedPrintDialog .sp-pick input { appearance: auto; -webkit-appearance: radio; position: absolute; left: 12px; top: 12px; width: 16px; height: 16px; min-width: 0; margin: 0; padding: 0; accent-color: var(--accent); }
+.sp-pic { width: 100%; height: 84px; }
+.sp-pick > span { display: grid; gap: 3px; }
+.sp-pick b { color: var(--text); font-size: 14px; }
+#schedPrintDialog .sp-what label { color: var(--text); }
+#schedPrintDialog .sp-what { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; padding: 0; border: 0; min-width: 0; }
+.sp-what legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: 13px; }
+#schedPrintDialog .sp-what label { display: flex; flex-direction: row; align-items: center; gap: 7px; margin: 0; cursor: pointer; }
+#schedPrintDialog .sp-what input { appearance: auto; -webkit-appearance: checkbox; width: 16px; height: 16px; min-width: 0; margin: 0; padding: 0; accent-color: var(--accent); }
+#spNote:empty { display: none; }
+@media (max-width: 480px) { .sp-picks { grid-template-columns: 1fr; } #schedPrintDialog label.sp-pick { flex-direction: row; align-items: center; padding-left: 40px; } .sp-pic { width: 84px; flex: none; height: 56px; } }
 body.sched-ro .sched-list .x, body.sched-ro .sched-list .mv { display: none !important; }
 /* 1.0.0: section headings are a tinted band in the theme colour (Dark: gold, Blue: blue …); the items under them a thin stripe */
 .sched-section { display: flex; align-items: center; gap: 6px; padding: 7px 8px 6px 12px; margin-top: 8px; border-radius: 6px; cursor: pointer; user-select: none; position: relative;

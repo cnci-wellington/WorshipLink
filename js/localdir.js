@@ -4,15 +4,17 @@
    sent from the folder to Google Drive, and a file changed or deleted here by hand is simply replaced from Drive.
    The desktop app and the website (Chrome or Edge on a computer) can share one folder, so a computer downloads the
    library only once — also after the browser's data has been cleared.
-   Which Drive version each file is (Drive id, modified time, size) is kept in .hymnship-library.json (in a folder made
-   up to 1.0.6: .worshiplink-library.json, which stays the list of that folder); a file
+   Which Drive version each file is (Drive id, modified time, size) is kept in .hymnship-library.json; a file
    is only used while it is exactly the version Google Drive lists.
    Back ends: the desktop app's own file access (window.cmDesktop.library), or the browser's File System Access API. */
 (function () {
   'use strict';
-  const INDEX_NOW = '.hymnship-library.json', INDEX_BEFORE = '.worshiplink-library.json';
-  let INDEX = INDEX_NOW;   // HymnShip 1.0.0: set for each folder (indexOf)
-  const indexOf = async b => (!(await b.size(INDEX_NOW) >= 0) && await b.size(INDEX_BEFORE) >= 0 ? INDEX_BEFORE : INDEX_NOW);
+  const INDEX = '.hymnship-library.json';
+  // 1.0.1: the list of a folder from before the app had this name gets the new name (the desktop app has done it already: newname.js)
+  const INDEX_BEFORE = `.${window.CM_BEFORE}-library.json`;
+  async function newIndexName(b) {
+    try { if (await b.size(INDEX) >= 0) return; const d = await b.read(INDEX_BEFORE); if (d) { await b.write(INDEX, d); await b.remove(INDEX_BEFORE); } } catch (e) { /* the list is made again */ }
+  }
   const README = 'READ ME.txt';
   const DIRS = { songs: 'Songs', bibles: 'Bibles', schedules: 'Schedules', backgrounds: 'Backgrounds', custom: 'Custom', videos: 'Videos', templates: 'Templates', reports: 'Reports', root: '' };
   const desk = () => (window.cmDesktop && window.cmDesktop.library) || null;
@@ -98,7 +100,7 @@
         try { await w.write(data); await w.close(); } catch (e) { try { await w.abort(); } catch (x) { /* ignore */ } throw e; }
       },
       async remove(path) { try { const { d, name } = await at(path, false); await d.removeEntry(name); } catch (e) { /* already gone */ } },
-      async isEmpty() { for await (const k of root.keys()) { if (k !== INDEX_NOW && k !== INDEX_BEFORE) return false; } return true; },
+      async isEmpty() { for await (const k of root.keys()) { if (k !== INDEX && k !== INDEX_BEFORE) return false; } return true; },
       list: null   // (the website never works without the library online: see rebuild)
     };
   }
@@ -176,7 +178,7 @@
       // but the file just saved, and the rest of the library was gone from it)
       const files = disk ? disk.files : { ...idx.files };
       for (const [r, e] of changes) { if (e) files[r] = e; else delete files[r]; }
-      const next = { app: 'worshiplink-library', version: 1, account: account || (disk && disk.account) || idx.account || '', updated: Date.now(), files };
+      const next = { app: 'hymnship-library', version: 1, account: account || (disk && disk.account) || idx.account || '', updated: Date.now(), files };
       if (mode) next.mode = mode;
       await be.write(INDEX, enc(JSON.stringify(next)));
       for (const [r, e] of dirty) { if (e) files[r] = e; else delete files[r]; }   // changed meanwhile: saved next time
@@ -356,7 +358,7 @@
   async function use(backend) {
     await saveIndex();
     be = backend; pending = null; warned = false; heldBack = false;
-    INDEX = await indexOf(be);
+    await newIndexName(be);
     await loadIndex();
     if (holdBack(idx)) return;
     mode = desk() && idx.mode === 'offline' ? 'offline' : '';
@@ -399,7 +401,7 @@
     try { h = await window.showDirectoryPicker({ id: 'hymnship-library', mode: 'readwrite', startIn: 'documents' }); }
     catch (e) { if (e && e.name === 'AbortError') return false; throw e; }
     const b = browserBackend(h);
-    if (!(await b.size(INDEX_NOW) >= 0) && !(await b.size(INDEX_BEFORE) >= 0) && !(await b.isEmpty()) && confirmNonEmpty && !confirmNonEmpty(h.name)) return false;
+    if (!(await b.size(INDEX) >= 0) && !(await b.size(INDEX_BEFORE) >= 0) && !(await b.isEmpty()) && confirmNonEmpty && !confirmNonEmpty(h.name)) return false;
     await CMStore.setKV('pcFolder', h);
     await use(b);
     return true;

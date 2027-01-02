@@ -72,12 +72,12 @@
   const OLD_DEFAULT = 'Church ' + 'Presenter';
   const churchLabel = s => { const n = String((s && s.churchName) || '').trim(); return n === OLD_DEFAULT ? '' : n; };
   // 1.2.0: what a saved file is (its "app" field ends with -schedule, -template, -custom or -usage). The word before it is
-  // only a mark and is never shown: files go on being saved with "worshiplink-", the name of this app up to 1.0.6, so
-  // that a computer on an older version and Church Manager read them too
+  // only a mark and is never shown, so a file from before the app had this name is read like any other (1.0.1)
   const isKind = (d, kind) => !!d && typeof d.app === 'string' && d.app.endsWith('-' + kind);
-  // HymnShip 1.0.0: the library server's answer (api/hello). It says WorshipLink, the name up to 1.0.6: a desktop app that old connects to
-  // nothing else, and the church's computers may be updated after its website
-  const ourServer = h => !!h && /^(?:HymnShip|WorshipLink)$/.test(h.app || '');
+  // HymnShip 1.0.0: is it the library server's answer (api/hello)? 1.0.1: known by what is in it, not by the name it gives itself: a website with
+  // version 1.0.0 answers with the app's earlier name
+  const ourServer = h => !!h && typeof h.app === 'string' && typeof h.db === 'boolean';
+  const BEFORE = window.CM_BEFORE;   // (js/version.js)
   const SHARED = ['churchName', 'logoImage', 'desktopLink', 'bg', 'fg', 'bgName', 'dim', 'font', 'maxFont', 'align', 'bibleAlign', 'songValign',
     'shadow', 'uppercase', 'showFooter', 'songCredits', 'verseNumbers', 'fade', 'linesPerSlide', 'charsPerSlide', 'tithesName', 'tithesNumber', 'tithesCode', 'tithesRef',
     'ltSize', 'ltStyle', 'ltMaxFont', 'ltJoin', 'ltSongTitle', 'ltRef', 'bibleOff', 'bibleLang', 'ccliLicence'];
@@ -3158,7 +3158,7 @@
         // (1.0.6: the mark goes before the file is written: a song shown during that second marks the month again. It was
         // cleared afterwards, and that song came into the library only with the month's next one, or never)
         USAGE.dirty.delete(m);
-        try { await LIB().writeReport(usageFile(m), { app: 'worshiplink-usage', version: 1, month: m, device: USAGE.device, updated: Date.now(), days: rec.days }); }
+        try { await LIB().writeReport(usageFile(m), { app: 'hymnship-usage', version: 1, month: m, device: USAGE.device, updated: Date.now(), days: rec.days }); }
         catch (e) { USAGE.dirty.add(m); usageSaveSoon(120000); return; }   // offline or signed out: again in two minutes
       } else USAGE.dirty.delete(m);
     }
@@ -3524,7 +3524,7 @@
   function scheduleData(items, rev, history) {
     const songs = new Map();
     items.forEach(i => { if (i.type === 'song') { const sg = resolveSong(i); if (sg) { const { _t, _l, ...p } = sg; songs.set(p.id, p); } } });
-    return { app: 'worshiplink-schedule', version: 2, name: S.scheduleName, rev: rev || '', history: history || [], items, songs: [...songs.values()], updated: Date.now() };
+    return { app: 'hymnship-schedule', version: 2, name: S.scheduleName, rev: rev || '', history: history || [], items, songs: [...songs.values()], updated: Date.now() };
   }
   const findOpenSchedule = list => (S.schedMeta.id && list.find(x => x.id === S.schedMeta.id))
     || (S.scheduleName && list.find(x => x.name.toLowerCase() === schedFile(S.scheduleName).toLowerCase())) || null;
@@ -3851,7 +3851,7 @@
     if (exists && !confirm(`There is already a template called “${name}”. Replace it with the open schedule?`)) return;
     const items = copyItems(S.schedule);
     const base = scheduleData(items);
-    const data = { app: 'worshiplink-template', version: 1, name, items, songs: base.songs, updated: Date.now() };
+    const data = { app: 'hymnship-template', version: 1, name, items, songs: base.songs, updated: Date.now() };
     try { await LIB().writeTemplate(exists ? list.find(t => t.name.toLowerCase() === file.toLowerCase()).name : file, data); }
     catch (e) { toast('Could not save the template: ' + e.message, 'warn'); return; }
     toast(`Template “${name}” saved (${templateSummary(items)}). Use New to start a schedule from it.`, '', 'tpl', 7000);
@@ -3942,7 +3942,7 @@
   const SX_README = 'A HymnShip schedule, with the songs, presentations and videos it uses.\r\n\r\n'
     + 'To open it on another computer: in HymnShip, Schedule → Import…, then choose this zip file (no need to unzip it).\r\n'
     + 'The Bibles are not in it: the other computer uses its own, and Import says if one is missing there.\r\n';
-  const SX_INFO = 'HymnShip export.json', SX_INFOS = [SX_INFO, 'WorshipLink export.json'];   // (the second: from 1.0.6 or older)
+  const SX_INFO = 'HymnShip export.json', isInfo = n => n === SX_INFO || String(n).toLowerCase() === BEFORE + ' export.json';   // (1.0.1: the second: made before the app had this name)
   const videoMime = n => /\.webm$/i.test(n) ? 'video/webm' : /\.mov$/i.test(n) ? 'video/quicktime' : 'video/mp4';
   async function videoBlob(name) {
     const v = await CMStore.getKV('video:' + name, null);
@@ -3955,7 +3955,7 @@
     const cached = S.customCache && S.customCache[c.file];
     const d = cached && cached.data;
     if (isKind(d, 'custom') && String(d.id) === c.id) return d;
-    const out = { app: 'worshiplink-custom', version: 1, id: c.id, title: c.title, slides: c.slides, updated: Date.now() };
+    const out = { app: 'hymnship-custom', version: 1, id: c.id, title: c.title, slides: c.slides, updated: Date.now() };
     if (c.loopSlides) { out.loopSlides = true; out.slideSecs = c.slideSecs; }
     return out;
   }
@@ -4056,6 +4056,90 @@
     finally { btn.disabled = false; }
   }
 
+  /* ---------- 1.0.1: Print schedule: the open schedule as a PDF file, Plain or Slides (js/printpdf.js makes it) ----------
+     Plain: the words in big letters, one song to a page. Slides: every slide as in Preview. In the desktop app the file goes to Downloads and opens; on
+     the website it is downloaded (a phone gets its share menu). */
+  const PRINT_KEY = 'cm-print';
+  const TAG_COLOUR = { 'sec-verse': '#2F6FD6', 'sec-chorus': '#C2412D', 'sec-pre': '#0F8F86', 'sec-bridge': '#8045C9', 'sec-end': '#A06A12', 'sec-bible': '#4D6B3A', 'sec-custom': '#6B4FA8', 'sec-notes': '#8A6A1C', 'sec-other': '#4B5363' };
+  const PRINT_KINDS = [['song', 'Songs'], ['bible', 'Bible verses'], ['custom', 'Presentations']];
+  function openSchedPrint() {
+    if (!S.schedule.some(it => !isSection(it))) { toast('The schedule is empty: add songs, scripture or presentations first.', 'warn', 'print'); return; }
+    const n = k => S.schedule.filter(it => it.type === k).length, gone = S.schedule.filter(it => !isSection(it) && itemInfo(it).missing).length;
+    $('#spLead').innerHTML = `<b>${esc(S.scheduleName || 'This schedule')}</b> as a PDF file, to read, to send or to print on paper.`;
+    const last = String(lsGet(PRINT_KEY) || '').split(' '), mode = last[0] === 'slides' ? 'slides' : 'plain';   // as it was chosen last on this computer: "slides -bible"
+    for (const r of document.querySelectorAll('#schedPrintDialog input[name=spMode]')) r.checked = r.value === mode;
+    $('#spWhat').innerHTML = '<legend>What goes in</legend>' + PRINT_KINDS.filter(([k]) => n(k)).map(([k, t]) => `<label><input type="checkbox" value="${k}"${last.includes('-' + k) ? '' : ' checked'}> ${t} (${n(k)})</label>`).join('');
+    $('#spNote').textContent = gone ? `${gone === 1 ? 'One item is' : gone + ' items are'} no longer in the library, and left out.` : '';
+    $('#spGo').disabled = false; $('#spGo').textContent = 'Save PDF';
+    $('#schedPrintDialog').showModal();
+  }
+  // What is in the schedule, as js/printpdf.js takes it
+  async function printItems(kinds, mode) {
+    const out = [], st = S.settings; let sec = '', n = 0;
+    for (const it of [...S.schedule]) {
+      if (isSection(it)) { sec = it.title || ''; continue; }
+      if (!kinds.includes(it.type)) continue;
+      if (it.type === 'bible') for (const id of [it.bibleId, it.bibleId2]) { const b = id && S.bibles.get(id); if (b && b._parked) await wakeBible(b); }
+      const info = itemInfo(it), slides = info.missing ? [] : buildSlides(it); if (!slides.length) continue;
+      const r = { n: 0, title: info.title, meta: '', credit: '', sections: [], slides: [] };
+      if (it.type === 'song') {
+        const s = resolveSong(it), lic = String(st.ccliLicence || '').trim(), c = String(s.copyright || '').trim();
+        r.meta = [sec, s.artist ? 'by ' + s.artist : ''].filter(Boolean).join(' · ');
+        r.credit = [c ? (/^(©|\(c\)|copyright\b)/i.test(c) || !/^\d{4}\b/.test(c) ? c : '© ' + c) : '', s.ccli ? 'CCLI Song # ' + s.ccli : '', lic && (c || s.ccli) ? 'CCLI Licence # ' + lic : ''].filter(Boolean).join(' · ');
+        r.sections = s.sections.map((x, i) => ({ label: x.label && !(i && s.sections[i - 1].label === x.label) ? x.label : '', lines: x.lines }));
+        r.slides = slides.map(x => ({ tag: x.label, part: x.part, colour: TAG_COLOUR[sectionClass(x.label)], lines: x.lines.map(l => (st.uppercase ? l.toUpperCase() : l)), align: st.align }));
+      } else if (it.type === 'bible') {
+        r.meta = [sec, info.sub].filter(Boolean).join(' · ');
+        const lines = k => slides.flatMap(x => x[k] || []).map(v => `${v.n}  ${v.t}`);
+        r.sections = slides[0].verses2 ? [{ label: slides[0].abbr, lines: lines('verses') }, { label: slides[0].abbr2, lines: lines('verses2') }] : [{ label: '', lines: lines('verses') }];
+        const giving = t => [t.name, t.number, t.code, t.reference].filter(Boolean).join('\n');
+        r.slides = slides.map(x => ({ tag: x.label, colour: TAG_COLOUR['sec-bible'], ...(x.verses2 ? { cols: [{ head: x.abbr, verses: x.verses }, { head: x.abbr2, verses: x.verses2 }] } : x.tithes ? { cols: [{ head: 'Online tithes', text: giving(x.tithes) }, { head: '', verses: x.verses }] } : { verses: x.verses }) }));
+      } else {
+        r.meta = sec;
+        r.sections = slides.map(x => ({ label: x.label, lines: x.custom.layout === 'image' || x.custom.layout === 'video' ? [] : [...(String(x.custom.heading || '').trim() ? [{ head: x.custom.heading.trim() }] : []), ...String(x.custom.text || '').split('\n').map(t => t.trim()).filter(Boolean)] })).filter(x => x.lines.length);
+        if (mode === 'plain' && !r.sections.length) continue;   // (only pictures or videos: nothing to read)
+        r.slides = slides.map(x => {
+          const c = x.custom, vid = c.layout === 'video', words = c.layout !== 'image' && !vid, pic = vid ? c.poster : c.layout !== 'text' && c.image;
+          return { tag: x.label, part: vid ? 'video' : '', colour: TAG_COLOUR['sec-custom'], heading: words ? c.heading : '', text: words ? c.text : pic || vid ? '' : '(a picture)', align: st.align, pic: pic || vid ? { src: pic ? picSrc(pic) : '', fit: c.layout === 'image' || vid ? 'contain' : 'cover', play: vid } : null };
+        });
+      }
+      r.n = ++n; out.push(r);
+    }
+    return out;
+  }
+  async function saveSchedPrint() {
+    const mode = (document.querySelector('#schedPrintDialog input[name=spMode]:checked') || {}).value || 'plain', kinds = [...document.querySelectorAll('#spWhat input:checked')].map(x => x.value), go = $('#spGo');
+    const left = [...document.querySelectorAll('#spWhat input:not(:checked)')].map(x => '-' + x.value), was = String(lsGet(PRINT_KEY) || '').split(' ').slice(1).filter(x => x && !document.querySelector(`#spWhat input[value="${x.slice(1)}"]`));
+    lsSet(PRINT_KEY, [mode, ...left, ...was].join(' ')); go.disabled = true; go.textContent = 'One moment…';
+    try {
+      const items = await printItems(kinds, mode), title = S.scheduleName || 'Schedule';
+      if (!items.length) { toast(mode === 'plain' && kinds.length ? 'There are no words to print in what is ticked: pictures and videos are only in Slides.' : 'Nothing to print: tick what goes in.', 'warn', 'print', 6000); return; }
+      await new Promise(r => setTimeout(r, 30));   // (the button's words are shown first)
+      const bytes = mode === 'slides' ? await CMPrint.slides({ title, items, progress: async (k, all) => { if (k % 12 === 0) { go.textContent = `${Math.round(k / all * 100)}%`; await new Promise(r => setTimeout(r)); } } }) : CMPrint.plain({ title, items });
+      await handPdf(`${cleanName(title) || 'Schedule'} - ${mode === 'slides' ? 'slides' : 'words'}.pdf`, bytes);
+      $('#schedPrintDialog').close();
+    } catch (e) { toast('The PDF could not be made: ' + ((e && e.message) || e), 'warn', 'print', 8000); }
+    finally { go.disabled = false; go.textContent = 'Save PDF'; }
+  }
+  // The finished file: the desktop app saves it in Downloads and opens it; a phone gets its share menu (an Android phone a download: it offers to open it
+  // at once, which its share menu doesn't); any other browser downloads it
+  async function handPdf(name, bytes) {
+    if (desk() && desk().saveDownload) {
+      const p = await desk().saveDownload(name, bytes);
+      toast(`Saved “${String(p).split(/[\\/]/).pop()}” in Downloads`, '', 'print', 7000);
+      if (desk().openFile) await desk().openFile(p).catch(() => {});
+      return;
+    }
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare && !/Android/i.test(navigator.userAgent)) {
+      try {
+        const file = new File([blob], name, { type: blob.type });
+        if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
+      } catch (e) { if (e && e.name === 'AbortError') return; }   // (closed without choosing: nothing more to do. Anything else: a download)
+    }
+    download(name, blob); toast(`Saved “${name}”`, '', 'print', 6000);
+  }
+
   let SI = null;
   const SI_ACT = { new: 'New', cancel: 'Cancel', keep: 'Keep existing', replace: 'Replace', both: 'Keep both' };
   async function openSchedImport(file) {
@@ -4068,7 +4152,7 @@
     let data = null, info = {};
     try { data = JSON.parse(CMZip.decodeText(await sched.bytes())); } catch (e) { /* below */ }
     if (!isKind(data, 'schedule')) { bad('its schedule is damaged.'); return; }
-    const ie = zip.find(e => SX_INFOS.includes(e.name));
+    const ie = zip.find(e => isInfo(e.name));
     if (ie) { try { info = JSON.parse(CMZip.decodeText(await ie.bytes())) || {}; } catch (e) { /* not needed */ } }
     const zsongs = new Map(), zcustom = new Map(), zvideos = new Map();
     for (const e of zip.filter(x => /^Songs\/[^/]+\.txt$/i.test(x.name))) {
@@ -4090,7 +4174,7 @@
     for (const e of zip) if (/^Videos\/[^/\\:*?"<>|\u0000-\u001f]{1,200}$/.test(e.name) && !/^\.|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(e.name.slice(7))) zvideos.set(e.name.slice(7), e);
     const items = normalizeItems(data.items);
     const libSongs = new Map(S.songs.map(s => [CMSongs.key(s), s]));
-    const R = { file, name: cleanName(data.name || info.schedule || file.name.replace(/(\.(?:hymnship|worshiplink))?\.zip$/i, '')) || 'Schedule', items, songs: [], customs: [], videos: [], bibles: [], lib: inFolder() };
+    const R = { file, name: cleanName(data.name || info.schedule || file.name.replace(new RegExp(`(\\.(?:hymnship|${BEFORE}))?\\.zip$`, 'i'), '')) || 'Schedule', items, songs: [], customs: [], videos: [], bibles: [], lib: inFolder() };
     const seenSong = new Set(), seenCustom = new Set();
     for (const it of items) {
       if (it.type === 'song') {
@@ -4213,7 +4297,7 @@
         const titles = new Set([...S.customs.values()].map(c => c.title.toLowerCase()));
         for (const c of R.customs) {
           if (!c.z || !['new', 'replace', 'both'].includes(c.action)) { if (c.z && c.action === 'keep' && c.lib) c.use = { id: c.lib.id, title: c.lib.title }; continue; }
-          const d = { app: 'worshiplink-custom', version: 1, id: c.z.id, title: c.z.title, slides: c.z.slides, updated: Date.now() };
+          const d = { app: 'hymnship-custom', version: 1, id: c.z.id, title: c.z.title, slides: c.z.slides, updated: Date.now() };
           if (c.z.loopSlides) { d.loopSlides = true; d.slideSecs = Math.max(2, Math.min(600, Math.round(+c.z.slideSecs || 8))); }
           let file;
           if (c.action === 'replace') { d.id = c.lib.id; d.title = c.lib.title; file = c.lib.file; replaced++; }
@@ -4288,7 +4372,7 @@
         S.schedAutoOpened = true;
         scheduleEdited();
         await flushSchedule();
-      } else await loadScheduleData({ app: 'worshiplink-schedule', version: 2, items }, name);
+      } else await loadScheduleData({ app: 'hymnship-schedule', version: 2, items }, name);
       const missing = R.bibles.filter(b => !b.have).map(b => b.abbr);
       const said = `Imported the schedule “${name}”${added || replaced ? ` (${[added ? added + ' added' : '', replaced ? replaced + ' replaced' : ''].filter(Boolean).join(', ')})` : ''}${missing.length ? `. Add ${missing.join(', ')} in Settings → Bible for its scripture.` : ''}`;
       if (missing.length) { job.end(); toast(said, 'warn', 'six', 9000); }
@@ -4626,7 +4710,7 @@
     }
     $('#cSave').disabled = false;
     const slides = finish();
-    const data = { app: 'worshiplink-custom', version: 1, id, title, slides, updated: Date.now() };
+    const data = { app: 'hymnship-custom', version: 1, id, title, slides, updated: Date.now() };
     if ($('#cLoop').checked) { data.loopSlides = true; data.slideSecs = Math.max(2, Math.min(600, Math.round(+$('#cLoopSecs').value || 8))); }   // 17.5
     if (JSON.stringify(data).length > 45e6) { toast('These pictures are too large together. Split the slides into two sets.', 'warn'); return; }
     const btn = $('#cSave'); btn.disabled = true;
@@ -4985,6 +5069,8 @@
     // and Esc belonged to a box that nobody could see
     const full = !$('#localOut').hidden;
     if (full && e.key === 'Tab') { e.preventDefault(); return; }
+    // 1.0.1: Ctrl+P prints the schedule (the browser's own print would print this page, with its buttons)
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && String(e.key).toLowerCase() === 'p') { e.preventDefault(); if (!full && !$('dialog[open]')) openSchedPrint(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (!full && inField(e.target)) return;
     const k = e.key, low = k.length === 1 ? k.toLowerCase() : k;
@@ -5351,6 +5437,7 @@
     });
     touchDragInit(dragSources, sched);
     $('#schedSection').onclick = addSection;
+    $('#schedPrint').onclick = openSchedPrint; $('#spGo').onclick = saveSchedPrint;   // 1.0.1
     $('#schedName').onclick = renameSchedule;
     $('#schedNew').onclick = newSchedule;
     // New schedule dialog (17.5)
@@ -5799,7 +5886,7 @@
       const imgs = files.filter(f => /^image\//.test(f.type));
       if (imgs.length) { importBackgrounds(imgs); switchTab('bg'); }
       // 1.4.3: a schedule zip from Export… opens Import schedule; song files, folders and Bibles the Import songs window
-      if (files.length === 1 && /\.(?:hymnship|worshiplink)\.zip$/i.test(files[0].name)) { openSchedImport(files[0]); return; }
+      if (files.length === 1 && new RegExp(`\\.(?:hymnship|${BEFORE})\\.zip$`, 'i').test(files[0].name)) { openSchedImport(files[0]); return; }
       if (files.length > imgs.length) items.then(list => { const rest = list.filter(x => !/^image\//.test(x.file.type)); if (rest.length) openSongImport(rest); });
     });
 
@@ -6142,11 +6229,11 @@
     f.readonly = !c.token;
     S.folder = f;
   }
-  // HymnShip 1.0.0: the church renamed its website from worshiplink.… to hymnship.… (its Worker on Cloudflare; the database stays). The old address is
+  // HymnShip 1.0.0: the church gave its website the app's new name too (hymnship.…workers.dev: its Worker on Cloudflare was renamed). The old address is
   // gone, so a desktop computer that knows it looks at the new one, in the same Cloudflare account. It moves along only when that website knows this
   // computer's key: then it is the same library, and nobody has to type anything
   async function siteRenamed() {
-    const m = /^https:\/\/worshiplink(\.[a-z0-9-]+\.workers\.dev)$/i.exec((S.cloud && S.cloud.site) || '');
+    const m = new RegExp(`^https://${BEFORE}(\\.[a-z0-9-]+\\.workers\\.dev)$`, 'i').exec((S.cloud && S.cloud.site) || '');
     if (!m || !desk() || !S.cloud.token || !navigator.onLine) return null;
     const c = S.cloud, site = 'https://hymnship' + m[1]; let h = null;
     try { h = await CMDrive.cloudHello(site, c.token); } catch (e) { return null; }
@@ -6351,8 +6438,8 @@
           ${tick(h && h.app, 1, 'Put the website online', h && h.app ? `${site} · the HymnShip website is there` : git
             ? `<button type="button" class="btn sm ghost" data-cl="zip">Save the website zip</button> and unzip it. On github.com, make a <b>New repository</b> and upload everything in that folder, with <b>wrangler.jsonc</b> and <b>.assetsignore</b>. Then Cloudflare → Workers &amp; Pages → Create application → <b>From Git repository</b> → the repository → <b>Save and Deploy</b>.`
             : `<button type="button" class="btn sm ghost" data-cl="zip">Save the website zip</button> then Cloudflare → Workers &amp; Pages → Create application → the link to <b>Pages</b> (Get started) → <b>Drag and drop your files</b> → the zip. Not <i>Upload your static files</i>: that can’t hold the library.`)}
-          ${git ? tick(h && h.db, 2, 'Make the library’s database', 'Cloudflare does this by itself (the website’s wrangler.jsonc)', 'auto') : tick(h && h.db, 2, 'Make the library’s database', `Cloudflare → Storage & databases → D1 → Create, named <b>hymnship</b> ${copyBtn('hymnship')}`)}
-          ${git ? tick(h && h.db, 3, 'Link it to the website', 'Cloudflare does this by itself', 'auto') : tick(h && h.db, 3, 'Link it to the website', `Your website → Settings → Bindings → D1 database: <b>LIBRARY</b> ${copyBtn('LIBRARY')} → hymnship, then upload the website again`)}
+          ${git ? tick(h && h.db, 2, 'Make the library’s database', 'Cloudflare does this by itself (the website’s wrangler.jsonc)', 'auto') : tick(h && h.db, 2, 'Make the library’s database', `Cloudflare → Storage & databases → D1 → Create, named <b>app-database</b> ${copyBtn('app-database')}`)}
+          ${git ? tick(h && h.db, 3, 'Link it to the website', 'Cloudflare does this by itself', 'auto') : tick(h && h.db, 3, 'Link it to the website', `Your website → Settings → Bindings → D1 database: <b>LIBRARY</b> ${copyBtn('LIBRARY')} → app-database, then upload the website again`)}
           ${tick(false, 4, 'Choose the church password', 'It is needed to make changes. Without it, computers and the website open the library read-only.')}</ol>
           ${h && h.db ? '' : `<div class="btn-row">${btn('dash', 'Open Cloudflare', 'sm')}</div>`}`;
       }
@@ -6605,7 +6692,7 @@
       <p class="hint" style="margin-top:4px">${m.server ? 'This website runs HymnShip’s library server, but its database isn’t linked yet.' : 'This website doesn’t run HymnShip’s library server, so it has no library yet.'} It doesn’t use Google Drive: nobody signs in to Google.</p>
       <ul class="hint cloud-missing">
         <li><b>From GitHub</b> (Create application → From Git repository): the repository needs HymnShip’s <b>wrangler.jsonc</b> and <b>.assetsignore</b> beside index.html. Cloudflare then makes and links the database by itself, at its next build.</li>
-        <li><b>Uploaded to Pages</b>: the project → Settings → Bindings → D1 database <b>LIBRARY</b> → the library’s database (<b>hymnship</b>, or the name it had before), then upload the website again. (<i>Upload your static files</i> can’t hold the library.)</li>
+        <li><b>Uploaded to Pages</b>: the project → Settings → Bindings → D1 database <b>LIBRARY</b> → the library’s database (<b>app-database</b>, or the name it had before), then upload the website again. (<i>Upload your static files</i> can’t hold the library.)</li>
       </ul>
       <p class="hint">Then click Check again. The library opens with the password 1234 until the church chooses its own. A church on Google Drive instead: the desktop app’s Set up syncing fills in Google’s sign-in in js/config.js.</p>
       <div class="btn-row"><button type="button" class="btn sm primary" data-folder="cfreload">Check again</button></div>`;

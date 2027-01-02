@@ -22,11 +22,12 @@
   const API = GBASE + '/drive/v3';
   const UP = GBASE + '/upload/drive/v3';
   const FOLDER = 'application/vnd.google-apps.folder';
-  // The library folder in My Drive is "HymnShip"; up to 1.0.6 it was "WorshipLink", and a church that has that one goes
-  // on with it. The app sees only folders and files it made itself (drive.file), so a folder made by hand in Google Drive
-  // is never used.
-  const ROOT_NAMES = ['HymnShip', 'WorshipLink'];
-  let rootName = ROOT_NAMES[0];   // the name of the library folder in use (for messages and Settings)
+  // The library folder in My Drive is "HymnShip". The app sees only folders and files it made itself (drive.file), so a
+  // folder made by hand in Google Drive is never used.
+  const ROOT_NAME = 'HymnShip';
+  let rootName = ROOT_NAME;   // the name of the library folder in use (for messages and Settings)
+  // 1.0.1: a library folder from before the app had this name (and the backup beside it) is given the new one
+  const sameName = n => String(n || '').toLowerCase() === window.CM_BEFORE, BEFORE_RESTORE = window.CM_BEFORE + ' restore';
   const DIRS = { songs: 'Songs', bibles: 'Bibles', schedules: 'Schedules', backgrounds: 'Backgrounds', custom: 'Custom', videos: 'Videos', templates: 'Templates', reports: 'Reports' };
   const TOKEN_KEY = 'cm-gdrive-token', STATE_KEY = 'cm-gdrive-state';
   const desktop = () => window.cmDesktop && window.cmDesktop.isDesktop ? window.cmDesktop : null;
@@ -396,19 +397,23 @@
     return c.id;
   }
   const binMessage = name => `The “${name}” folder${name === rootName ? '' : ` (in ${rootName})`} is in the Google Drive bin`;
-  // The library folder "HymnShip" (or "WorshipLink", HymnShip 1.0.0), or a new one. One in the bin stops here (read-only with a
-  // message) rather than a new, empty folder being made (17.7.6); one that is there comes before one in the bin.
+  // The library folder "HymnShip", or a new one. One in the bin stops here (read-only with a message) rather than a new,
+  // empty folder being made (17.7.6); one that is there comes before one in the bin.
   async function findRoot() {
-    for (const trashed of ['false', 'true']) for (const name of ROOT_NAMES) {
-      const query = `name='${qs(name)}' and mimeType='${FOLDER}' and trashed=${trashed} and 'root' in parents`;
-      const r = await api('GET', `${API}/files?q=${q(query)}&fields=files(id,name)&orderBy=createdTime&spaces=drive`);
-      if (!r.files.length) continue;
-      rootName = name;
-      if (trashed === 'true') throw new LibraryGoneError(binMessage(name));
-      return r.files[0].id;
+    const top = async trashed => (await api('GET', `${API}/files?q=${q(`mimeType='${FOLDER}' and trashed=${trashed} and 'root' in parents`)}&fields=files(id,name)&orderBy=createdTime&pageSize=200&spaces=drive`)).files;
+    const call = (f, name) => api('PATCH', `${API}/files/${f.id}?fields=id`, JSON.stringify({ name }), { 'Content-Type': 'application/json' });
+    for (const trashed of [false, true]) {
+      const all = await top(trashed), f = all.find(x => x.name === ROOT_NAME) || all.find(x => sameName(x.name));
+      if (!f) continue;
+      rootName = f.name;
+      if (trashed) throw new LibraryGoneError(binMessage(f.name));
+      if (sameName(f.name)) { await call(f, ROOT_NAME); rootName = ROOT_NAME; }
+      const b = all.find(x => String(x.name).toLowerCase() === BEFORE_RESTORE);
+      if (b && !all.some(x => x.name === 'HymnShip Restore')) await call(b, 'HymnShip Restore').catch(() => {});
+      return f.id;
     }
-    const c = await api('POST', `${API}/files?fields=id`, JSON.stringify({ name: ROOT_NAMES[0], mimeType: FOLDER, parents: ['root'] }), { 'Content-Type': 'application/json' });
-    rootName = ROOT_NAMES[0];
+    const c = await api('POST', `${API}/files?fields=id`, JSON.stringify({ name: ROOT_NAME, mimeType: FOLDER, parents: ['root'] }), { 'Content-Type': 'application/json' });
+    rootName = ROOT_NAME;
     return c.id;
   }
   // 17.7.6: before listing, check (at most every 30 s) that the folders are still there and not in the bin. Without
@@ -947,7 +952,6 @@
      goes to the Google Drive bin — so even a restore can be undone for 30 days. restoreFromFiles() does the same from
      the desktop app's own backup (Documents ▸ HymnShip Restore), through the usual saving (Offline mode too). */
   const BACKUP = 'HymnShip Restore', BACKUP_NEW = 'HymnShip Restore (new)', BACKUP_INFO = 'backup.json';
-  const BACKUP_BEFORE = 'WorshipLink Restore';   // HymnShip 1.0.0: a backup made up to 1.0.6 counts until the next one takes its place
   const BACKUP_KEYS = ['root', ...Object.keys(DIRS)];
   const jsonHead = { 'Content-Type': 'application/json' };
   async function rootFolders(name) {
@@ -967,7 +971,7 @@
     } while (page);
     return map;
   }
-  const backupFolders = async () => [...await rootFolders(BACKUP), ...await rootFolders(BACKUP_BEFORE)];
+  const backupFolders = () => rootFolders(BACKUP);
   const newFolder = async (name, parent) => (await api('POST', `${API}/files?fields=id`, JSON.stringify({ name, mimeType: FOLDER, parents: [parent] }), jsonHead)).id;
   const toBin = id => api('PATCH', `${API}/files/${id}?fields=id`, JSON.stringify({ trashed: true }), jsonHead);
   const copyFile = (id, name, parent, dated) => api('POST', `${API}/files/${id}/copy?fields=id`,

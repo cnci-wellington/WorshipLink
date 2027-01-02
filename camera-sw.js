@@ -1,6 +1,6 @@
 /* 1.4.0: the phone camera installed as an app (Create shortcut). Network first — always the website's newest version
    when online — and the last copy offline. Scope: camera… only, so phones don't download the presenter itself. */
-const CACHE = 'worshiplink-camera-v1';
+const CACHE = 'hymnship-camera-v1';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

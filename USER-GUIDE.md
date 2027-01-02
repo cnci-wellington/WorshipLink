@@ -1,4 +1,4 @@
-# HymnShip — User Guide (version 1.0.0)
+# HymnShip — User Guide (version 1.0.1)
 
 A worship presentation app for songs and scripture, in the spirit of EasyWorship, ProPresenter and FreeShow.
 
@@ -27,6 +27,7 @@ The library — songs, Bibles, backgrounds (pictures and moving backgrounds), sc
 10. [Backgrounds](#10-backgrounds)
 11. [Presentations (Custom tab): announcements, pictures and videos](#11-presentations-custom-tab-announcements-pictures-and-videos)
 12. [Schedule (service order)](#12-schedule-service-order)
+    - [Print the schedule (PDF)](#print-the-schedule-pdf)
     - [Templates](#templates)
 13. [Presenting: projector, second screen, TV](#13-presenting-projector-second-screen-tv)
     - [Stage Screen (for the people on stage)](#stage-screen-for-the-people-on-stage)
@@ -58,14 +59,14 @@ The library — songs, Bibles, backgrounds (pictures and moving backgrounds), sc
         └── each device keeps a saved copy of the whole library: it presents without internet (read-only)
 ```
 
-**The files** of HymnShip 1.0.0, at www.hymnship.workers.dev and in the releases at github.com/HymnShip/Software:
+**The files** of HymnShip 1.0.1, at www.hymnship.workers.dev and in the releases at github.com/HymnShip/Software:
 
 | File | What it is |
 |---|---|
-| `HymnShip-Setup-1.0.0.exe` | The desktop app for Windows 10 and 11 (64-bit) |
-| `HymnShip-1.0.0-Mac-Apple-chip.dmg`, `HymnShip-1.0.0-Mac-Intel.dmg` | The desktop app for a Mac with an Apple chip (M1 and later), and with an Intel processor |
-| `hymnship_1.0.0_amd64.deb` | The desktop app for Linux (64-bit; Ubuntu, Linux Mint, Debian…) |
-| `HymnShip-1.0.0-Web.zip` | The church website (this guide calls its folder `church-app`), for the optional syncing. Its `js/config.js` comes empty. |
+| `HymnShip-Setup-1.0.1.exe` | The desktop app for Windows 10 and 11 (64-bit) |
+| `HymnShip-1.0.1-Mac-Apple-chip.dmg`, `HymnShip-1.0.1-Mac-Intel.dmg` | The desktop app for a Mac with an Apple chip (M1 and later), and with an Intel processor |
+| `hymnship_1.0.1_amd64.deb` | The desktop app for Linux (64-bit; Ubuntu, Linux Mint, Debian…) |
+| `HymnShip-1.0.1-Web.zip` | The church website (this guide calls its folder `church-app`), for the optional syncing. Its `js/config.js` comes empty. |
 | The *HymnShip Setup Guide* and the *User's Manual* | At www.hymnship.workers.dev only, as PDF files |
 | *HymnShip Starter Library* | At www.hymnship.workers.dev only: 8 public-domain hymns and two public-domain Bibles (Young's Literal Translation, Ang Dating Biblia 1905) to import with **Import a library folder…** (section 5). KJV is built into the app. |
 
@@ -76,7 +77,7 @@ The library — songs, Bibles, backgrounds (pictures and moving backgrounds), sc
 2. **Add and change things in the app**, not by uploading files into the Drive folder by hand (the app can't see files it didn't put there).
 3. **Changes need internet.** Offline, a device shows its saved copy and everything still presents, but nothing can be changed until it's back online.
 
-**HymnShip 1.0.0 is the first version** (1 January 2027). What a later version brings is in the release notes, and in the app when it offers the update.
+**New in 1.0.1:** **Print…** under the schedule makes a PDF file of it, to read on a phone, to send, or to print on paper (section 12). HymnShip's first version was 1.0.0 (1 January 2027). What a version brings is in the release notes, and in the app when it offers the update.
 
 **Updating to a new version**
 1. **The desktop app updates itself from GitHub.** When HymnShip opens and a newer release is out (github.com/HymnShip/Software), a bar says so: **Update now…** downloads the Windows installer with a progress card (**Cancel** is safe), closes HymnShip and opens the installer (Windows may say *Windows protected your PC*: **More info → Run anyway**). On a Mac or Linux the file opens in the browser. **Later** waits for a still newer version. **Settings → Updates** has **Check now** and the check at the start (on or off). It works in Offline mode too; it only needs the internet. Or install the new version by hand, over the old one (section 4). The library, settings and sign-in stay.
@@ -150,8 +151,8 @@ The library can live on the church website itself, in the church's own Cloudflar
 1. **Put the website online.** No website yet? Choose one of the two ways above the steps (**From GitHub** or **Upload the files**):
    - **From GitHub (the easiest):** your own copy of the HymnShip website in a GitHub repository (see the tip below), then **Workers & Pages → Create application → From Git repository → GitHub** → the repository → **Save and Deploy** (no build command). The website's `wrangler.jsonc` tells Cloudflare to run its library server and to make the database `hymnship` and link it as `LIBRARY` by itself (or to use a `hymnship` database you already made), so steps 2 and 3 tick themselves off.
    - **Or upload it:** **Save the website zip** saves it to Downloads, with the library's server (`_worker.js` and `_routes.json`, which must stay at the top of the upload). Upload it to a **Pages** project (Cloudflare's **Create application** offers Workers first: use the link to **Pages**, **Get started**), then steps 2 and 3. Not **Upload your static files**: that makes a Worker from the files alone, which can't be linked to the database; it is fine for a website on Google Drive.
-2. **Make the library's database** (uploaded to Pages only): Cloudflare → **Storage & databases → D1 → Create**, named `hymnship`.
-3. **Link it to the website** (uploaded to Pages only): your website → **Settings → Bindings → Add → D1 database**, variable name `LIBRARY`, database `hymnship`. Then upload the website again (a new deployment), so the link takes effect.
+2. **Make the library's database** (uploaded to Pages only): Cloudflare → **Storage & databases → D1 → Create**, named `app-database`.
+3. **Link it to the website** (uploaded to Pages only): your website → **Settings → Bindings → Add → D1 database**, variable name `LIBRARY`, database `app-database`. Then upload the website again (a new deployment), so the link takes effect.
 4. **The church password.** A new library opens with **1234**: choose the church's own password here (at least 10 characters, twice), or leave the fields empty to keep 1234 for now. Leave **Copy this computer's library into Cloudflare** ticked and click **Finish**. Write the password in the church's password list.
 
 **The first password, 1234.** The website or any computer can start with it, so a church without the desktop app can begin on the website (Enter password → 1234). While it is 1234, anyone who finds the website address can change the library: every device with the password says so, in a message and in Settings → Library, until someone chooses the church's own with **Change password…** (on the website too).
@@ -164,7 +165,7 @@ The library can live on the church website itself, in the church's own Cloudflar
 
 **On the website** the library opens read-only (**Read-only · Enter password** at the top): click it and type the password to make changes on that device. With the password, the website's **Settings → Library** has the devices, **Change password…** and **Read-only / Closed** too; **Sign out of this device** makes it read-only again.
 
-**Settings → Library** (desktop app): **Computers and devices** (**Remove** a lost or old one), **Change password…** (every other device then asks for the new one, once), **Without the password: Read-only / Closed**, the space used, **Weekly backup** (in Cloudflare and on this computer). Cloudflare can also take the library back to any moment in the last 7 days: **D1 → hymnship → Time Travel**.
+**Settings → Library** (desktop app): **Computers and devices** (**Remove** a lost or old one), **Change password…** (every other device then asks for the new one, once), **Without the password: Read-only / Closed**, the space used, **Weekly backup** (in Cloudflare and on this computer). Cloudflare can also take the library back to any moment in the last 7 days: **D1 → app-database → Time Travel**.
 
 **From Google Drive:** **Settings → Library → Move to Cloudflare…** copies the whole library across once; then every computer joins with the website name and password. Back to Google Drive: **Set up syncing… → Google Drive** (the library on Cloudflare stays as it is).
 
@@ -184,7 +185,7 @@ Each computer installs it once, with the installer for its system.
 **Getting it onto a computer:** on that computer, open your HymnShip website and click **Desktop app** at the top. It downloads the file this computer needs straight away, from HymnShip's own releases on GitHub (github.com/HymnShip/Software). A `desktopLink` in `js/config.js` sends people somewhere else: another GitHub repository, or a Google Drive folder (the button then names the file and opens the folder) — the *HymnShip Setup Guide*, step 4 and *The desktop app on GitHub*. Or download the file from the page where you got HymnShip (Windows, Mac or Linux, below). Later versions: the desktop app offers them itself (Update now…).
 
 ### Windows 10 / 11
-1. Open `HymnShip-Setup-1.0.0.exe`. If the browser says it isn't commonly downloaded, choose **Keep**.
+1. Open `HymnShip-Setup-1.0.1.exe`. If the browser says it isn't commonly downloaded, choose **Keep**.
 2. The first time, Windows may say **"Windows protected your PC"**: click **More info → Run anyway**. (The app isn't signed with a paid code-signing certificate.)
 3. Choose **Only for me** (it goes in your own folder; no administrator needed) or **Anyone who uses this computer** (asks for an administrator), click **Next**, keep the folder it offers, and click **Install**.
 4. **HymnShip Desktop** is added to the **Start menu** and the **desktop**. Leave **Run HymnShip** ticked and click **Finish** to open it.
@@ -192,7 +193,7 @@ Each computer installs it once, with the installer for its system.
 6. **To remove it:** **Settings → Apps → Installed apps → HymnShip Desktop → ⋯ → Uninstall**. The library and settings stay on the computer.
 
 ### Mac
-1. Choose the right file: **Apple menu → About This Mac**. *Chip: Apple M…* → `HymnShip-1.0.0-Mac-Apple-chip.dmg`; *Processor: Intel…* → `HymnShip-1.0.0-Mac-Intel.dmg`.
+1. Choose the right file: **Apple menu → About This Mac**. *Chip: Apple M…* → `HymnShip-1.0.1-Mac-Apple-chip.dmg`; *Processor: Intel…* → `HymnShip-1.0.1-Mac-Intel.dmg`.
 2. Double-click it. In the window that opens, drag **HymnShip** onto **Applications**. Then eject the HymnShip disk (⏏ next to it in Finder's sidebar).
 3. The first time, macOS blocks it because it isn't signed by an Apple-registered developer:
    - **macOS 15 (Sequoia) and later:** open HymnShip from Applications → **Done** → **System Settings → Privacy & Security** → scroll down to **Security** → *"HymnShip" was blocked…* → **Open Anyway** → **Open Anyway** → enter your Mac password.
@@ -204,14 +205,14 @@ Each computer installs it once, with the installer for its system.
 
 ### Linux (64-bit, .deb)
 For Ubuntu, Linux Mint, Debian, Zorin OS, Pop!_OS and the other Linux systems that install `.deb` packages.
-1. Install `hymnship_1.0.0_amd64.deb`: right-click it → **Open With → App Center** (Ubuntu; elsewhere, the system's software installer) → **Install**, and type your password. Or in a terminal, in the folder with the file: `sudo apt install ./hymnship_1.0.0_amd64.deb`.
+1. Install `hymnship_1.0.1_amd64.deb`: right-click it → **Open With → App Center** (Ubuntu; elsewhere, the system's software installer) → **Install**, and type your password. Or in a terminal, in the folder with the file: `sudo apt install ./hymnship_1.0.1_amd64.deb`.
 2. Open **HymnShip Desktop** from the applications menu (or type `hymnship` in a terminal).
 3. **A new version:** install its `.deb` the same way; it replaces the old one. The library, settings and sign-in stay.
 4. **To remove it:** `sudo apt remove hymnship` (the library and settings stay in your home folder).
 
 The package puts the app in `/opt/HymnShip` and sets up the browser sandbox it uses (on Ubuntu 24.04 and later with an AppArmor profile), so it starts without extra steps.
 
-**A computer that had this app before it was called HymnShip:** install HymnShip there the same way. On Windows and Linux it takes the old program's place; on a Mac, put the old app in the Bin afterwards. Songs, schedules, settings and the sign-in stay. The folders on that computer (the library and the backup in Documents, the app's data folder) and the library's folder in Google Drive keep the names they have. If the old icon was pinned to the taskbar or the Dock, pin the new one.
+**A computer that had this app before it was called HymnShip:** install HymnShip there the same way. On Windows and Linux it takes the old program's place; on a Mac, put the old app in the Bin afterwards. Songs, schedules, settings and the sign-in stay. The folders get the new name by themselves the first time HymnShip opens (a small window says *Getting this computer ready for the new version*): **HymnShip Library** and **HymnShip Restore** in Documents, and the library's folder in Google Drive, **HymnShip**. If the old icon was pinned to the taskbar or the Dock, pin the new one.
 
 ### First start
 **Nothing set up yet:** the app opens in **Offline mode** and in **Standard mode** (section 16), ready to use on that computer (the library is kept in Documents ▸ HymnShip Library). The empty Preview shows **Welcome to HymnShip**: three steps to the first Sunday — **Songs and Bibles** (Import songs…), **Your screens** (Activate screen) and **Phones and TVs** (Open Connect, optional) — each ticking itself off when it is done. **Hide this list** hides it on that computer; **Help → First steps → Show the list again** brings it back. To share the library with other devices later: **Set up syncing…** under the list, or in Settings → Library (section 2), or the *HymnShip Setup Guide*.
@@ -524,6 +525,17 @@ The schedule is kept in the shared library (on Cloudflare or in Google Drive) an
 - Headings only organise: **Next** and *Up next* skip them, and nothing shows on screen for them.
 
 On a website with no library set up, the schedule stays on that device: **Save** downloads it as a file and **Open** opens such a file.
+
+### Print the schedule (PDF)
+**Print…**, beside **Add section** under the schedule (or **Ctrl+P**), makes a PDF file of the open schedule. It works on every computer, tablet and phone, also without the church password (on a library that others may read). Choose how it looks:
+- **Plain** — the words in big letters, one song to a page (a long one takes more), with its title, who it is by, its sections and, where the song has them, its copyright and CCLI number. Good to read on a phone, for a musician's stand, or on paper.
+- **Slides** — every slide as in Preview: black, with its coloured tag (*Verse 1*, *Chorus*…) and its number, two beside each other, four to a page. Presentations come with their pictures; a video shows its first picture.
+
+**What goes in:** untick Songs, Bible verses or Presentations to leave them out. HymnShip remembers the choice on that computer. Items that are no longer in the library are left out (it says so). **Save PDF** then makes the file, named after the schedule:
+- **on a computer with the desktop app** it is saved in Downloads and opens by itself; print it from there (Ctrl+P);
+- **on the website** the browser downloads it; an iPhone or iPad offers its share menu (Save to Files, Messages, Print…).
+
+Printing words that are under copyright needs the church's licence for that, as showing them does (with CCLI: the Church Copyright Licence).
 
 ### Templates
 A **template** is a schedule to start from: its sections, and the songs, readings and presentations used every week (for example *Sunday service* or *Communion Sunday*).
@@ -883,6 +895,7 @@ Shortcuts work in the control window and the Main Screen window. The arrows, Spa
 | **W** | Another background (like the Background button) |
 | **.** (full stop) | Black screen (press again to return) |
 | Esc | Leave *Fullscreen here*, close a window or the **Activate screen** panel |
+| Ctrl+P | Print the schedule (section 12) |
 | Shift+Enter (in the reference box) | Send the typed passage live (with **Auto show** on, plain Enter does) |
 
 - A section that comes more than once (a chorus after each verse) goes to the next one after the slide on the screen; a song without that section says so (*This song has no Bridge*).
@@ -929,7 +942,7 @@ The church name, logo, CCLI licence number, slide style, the Bible table's ticks
 |---|---|
 | **Switch to Online says "Still in Offline mode"** (desktop app) | Switching back to Online needs the internet (and, with Google Drive, the Google sign-in), because the library is loaded from online again. Check the internet and try again; nothing was wiped meanwhile. |
 | **"No HymnShip website answers at …"** (Set up syncing → Cloudflare) | Check the website name and that Cloudflare finished the upload. |
-| **"The website is there, but its library database isn't linked yet"** | The D1 database `hymnship`, linked as `LIBRARY`, then the website uploaded again (section 3, *The library on Cloudflare*, steps 2 and 3). |
+| **"The website is there, but its library database isn't linked yet"** | The D1 database `app-database`, linked as `LIBRARY`, then the website uploaded again (section 3, *The library on Cloudflare*, steps 2 and 3). |
 | **"This device needs the church password again"** | It was removed in Settings → Library, or the password changed: click **Read-only · Enter password** at the top. |
 | **"… is 25 MB: on Cloudflare a video can be up to 20 MB"** | Make the video smaller (shorter, or saved at 720p, for example with HandBrake) and add it again. |
 | **"The video “…” in the presentation “…” isn't in the library on Cloudflare"** | It was over 20 MB, so it was left out when the library was copied into Cloudflare, and no device can play it (a computer that joined or moved to Cloudflare loses its copy too). Make it smaller (for example HandBrake: the preset *Fast 720p30*, then *Avg Bitrate* 2000 kbps on the Video tab: about 16 MB a minute), then open the presentation and use **Change video…** on the slide. Copying the library in again won't help: it is left out again. |

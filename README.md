@@ -16,7 +16,7 @@ A church that wants to share its songs, schedules and Bibles between computers a
 2. In your own Cloudflare account: **Workers & Pages → Create application → From Git repository**, choose that repository, then **Save and Deploy**. Cloudflare makes the library's database by itself (`wrangler.jsonc`).
 3. In the HymnShip desktop app: **Settings → Library → Set up syncing… → Cloudflare**, type your website's name, and choose your church's password.
 
-A new version later: put the new files in the repository, over the old ones, but keep your own `js/config.js` if you filled it in. Your library stays as it is. (A website from before HymnShip 1.0.0 keeps its own `wrangler.jsonc` too: the new one would give it a new, empty library.)
+A new version later: put the new files in the repository, over the old ones, but keep your own `js/config.js` if you filled it in. Your library stays as it is. (A website made with version 1.0.0 has a database called `hymnship`: keep its own `wrangler.jsonc` too. With the new one it would get a new, empty database, called `app-database`.)
 
 The same website can keep the library in your church's Google Drive instead, and it can be uploaded to Cloudflare Pages by hand. The *HymnShip Setup Guide* has every step for each way.
 

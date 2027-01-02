@@ -1,7 +1,7 @@
 /* Persistent storage in IndexedDB (falls back to memory if unavailable, e.g. private mode). */
 (function () {
   'use strict';
-  const DB_NAME = 'worshiplink', VERSION = 3, STORES = ['songs', 'bibles', 'kv', 'biblecache', 'backgrounds'];
+  const DB_NAME = 'hymnship', VERSION = 3, STORES = ['songs', 'bibles', 'kv', 'biblecache', 'backgrounds'];
   let dbp = null;
   const mem = { songs: new Map(), bibles: new Map(), kv: new Map(), biblecache: new Map(), backgrounds: new Map() };
 
@@ -14,12 +14,50 @@
           const db = req.result;
           for (const s of STORES) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id' });
         };
-        req.onsuccess = () => resolve(req.result);
+        req.onsuccess = async () => {
+          const db = req.result;
+          // (never longer than half a minute: what isn't over by then goes on with the next start)
+          await Promise.race([takeOver(db).catch(() => {}), new Promise(r => setTimeout(r, 30000))]);
+          resolve(db);
+        };
         req.onerror = () => resolve(null);
         req.onblocked = () => resolve(null);
       } catch (e) { resolve(null); }
     });
     return dbp;
+  }
+
+  /* 1.0.1: in a browser that used HymnShip 1.0.0 this database has the app's earlier name. What is in it moves over, once, as the app opens: the settings
+     and the sign-in first, then the copy of the library, so nothing is downloaded again and nobody has to enter the password again. A few records at a
+     time, and each leaves the old database once it is in the new one: a phone has no room for everything twice, and a move that is cut short goes on with
+     the next start. (The desktop app does it before the page opens: newname.js.) */
+  const wait = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const over = t => new Promise((ok, no) => { t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error); });
+  async function before() {
+    const name = window.CM_BEFORE;
+    if (!name || (indexedDB.databases && !(await indexedDB.databases()).some(d => d.name === name))) return null;
+    const r = indexedDB.open(name);
+    r.onupgradeneeded = e => { if (!e.oldVersion) r.transaction.abort(); };   // (there is none: and none is made by looking)
+    try { return await wait(r); } catch (e) { return null; }
+  }
+  async function takeOver(db) {
+    const old = await before();
+    if (!old) return;
+    old.onversionchange = () => old.close();
+    try {
+      for (const s of ['kv', ...STORES.filter(x => x !== 'kv')]) {
+        if (!old.objectStoreNames.contains(s)) continue;
+        const keys = await wait(old.transaction(s).objectStore(s).getAllKeys()), have = new Set(await wait(db.transaction(s).objectStore(s).getAllKeys()));
+        const some = s === 'songs' || s === 'kv' ? 40 : 4;
+        for (let i = 0; i < keys.length; i += some) {
+          const part = keys.slice(i, i + some), from = old.transaction(s).objectStore(s);
+          const rows = await Promise.all(part.filter(k => !have.has(k)).map(k => wait(from.get(k))));
+          const to = db.transaction(s, 'readwrite'); for (const r of rows) if (r) to.objectStore(s).put(r); await over(to);
+          const gone = old.transaction(s, 'readwrite'); for (const k of part) gone.objectStore(s).delete(k); await over(gone);
+        }
+      }
+    } finally { old.close(); }
+    await new Promise(ok => { const r = indexedDB.deleteDatabase(window.CM_BEFORE); r.onsuccess = r.onerror = r.onblocked = () => ok(); });
   }
 
   function tx(store, mode, fn) {

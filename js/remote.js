@@ -197,7 +197,7 @@
       localStorage.setItem('cm-remote-pin:' + hostId, pin);
       // a computer on an older version sends the app's earlier name when no church name is typed: show HymnShip instead
       const church = String(m.church || '').trim();
-      $('#church').textContent = !church || church === 'Church ' + 'Presenter' || church === 'WorshipLink' ? 'HymnShip' : church;
+      $('#church').textContent = !church || church === 'Church ' + 'Presenter' ? 'HymnShip' : church;
       if (church && !conn._lan) try { localStorage.setItem('cm-remote-church', church); } catch (e) { /* ignore */ }
       if (!conn._lan && !onLanPage && window.CMShortcut) CMShortcut.keep('cm-remote-last', { id: hostId, pin, church });   // 1.4.0: for an iPhone shortcut
       setConn('ok', 'Connected');

@@ -1,14 +1,22 @@
-// The church's HymnShip website on Cloudflare: the Worker "hymnship", from this repository.
-// Its database is called "worshiplink" (the app's earlier name): the church's whole library is in it.
-// Never change database_name: with another name Cloudflare would link a new, empty database.
+// HymnShip on Cloudflare from GitHub: Workers & Pages → Create application → From Git repository → this repository.
+// Cloudflare reads this file: the website's files, the library server (_worker.js) for /api/*, and the library's
+// database (D1 "app-database", linked as LIBRARY), which it makes on the first deploy, or uses if it is there already.
+// Nothing to fill in. (If your website's database has another name (version 1.0.0 called it "hymnship"), keep that name here: with
+// this one the website would get a new, empty database.)
+// (Uploading this folder by hand instead: make a Pages project and link the database there.)
 {
   "name": "hymnship",
-  "main": "_worker.js",
+  "main": "_move.js",
   "compatibility_date": "2025-10-01",
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
   },
-  "d1_databases": [{ "binding": "LIBRARY", "database_name": "worshiplink" }]
+  "d1_databases": [
+    // For one day: the new database, and the one from before. Open /api/move on this website, and wait until it says Finished.
+    // Then put the usual wrangler.jsonc back (it has only the first line), and delete _move.js.
+    { "binding": "LIBRARY", "database_name": "app-database" },
+    { "binding": "EARLIER", "database_name": "worshiplink" }
+  ]
 }

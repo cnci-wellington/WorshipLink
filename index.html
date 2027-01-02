@@ -53,6 +53,8 @@ if (/^https?:$/.test(location.protocol)) document.write('<link rel="manifest" hr
   <symbol id="i-loop" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h12l-3-3M20 13v2a3 3 0 0 1-3 3H5l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <!-- 1.0.1: Print schedule -->
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.3-2.6 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="17.4" r="1.2" fill="currentColor"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
   <!-- 1.4.2: Connect (one QR code for every phone, tablet and TV), and the little arrow of the Main Screen and Stage buttons -->
@@ -181,7 +183,7 @@ if (/^https?:$/.test(location.protocol)) document.write('<link rel="manifest" hr
       <span class="sched-state" id="schedState"></span>
     </div>
     <ol class="sched-list" id="schedList"></ol>
-    <div class="sched-foot"><button class="btn sm ghost" id="schedSection" type="button" title="Add a heading to group the schedule (Worship, Word, Announcements…)"><svg class="ic"><use href="#i-plus"/></svg>Add section</button></div>
+    <div class="sched-foot"><button class="btn sm ghost" id="schedSection" type="button" title="Add a heading to group the schedule (Worship, Word, Announcements…)"><svg class="ic"><use href="#i-plus"/></svg>Add section</button><button class="btn sm ghost" id="schedPrint" type="button" title="Print this schedule to a PDF file: the words in big letters, or every slide"><svg class="ic"><use href="#i-print"/></svg>Print…</button></div>
   </section>
 
   <!-- PREVIEW -->
@@ -828,6 +830,27 @@ if (/^https?:$/.test(location.protocol)) document.write('<link rel="manifest" hr
   </form>
 </dialog>
 
+<!-- 1.0.1: Print schedule: a PDF, Plain or Slides (js/printpdf.js) -->
+<dialog id="schedPrintDialog" class="dialog narrow" aria-labelledby="spTitle">
+  <form method="dialog">
+    <div class="dlg-head"><h3 id="spTitle">Print schedule</h3><button class="btn icon-only ghost" value="cancel" formnovalidate title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body">
+      <p class="sp-lead" id="spLead"></p>
+      <div class="sp-picks" role="radiogroup" aria-label="How it looks">
+        <label class="sp-pick"><input type="radio" name="spMode" value="plain">
+          <svg class="sp-pic" viewBox="0 0 96 64" aria-hidden="true"><rect x="27" y="2" width="42" height="60" rx="2.5" fill="#fff" stroke="#9aa3b2"/><path d="M32 10h22" stroke="#111" stroke-width="3.4"/><path d="M32 15.500h15" stroke="#8a93a3" stroke-width="1.6"/><path d="M32 23h30M32 28h27M32 33h31M32 42h29M32 47h25M32 52h30" stroke="#333" stroke-width="2.2"/></svg>
+          <span><b>Plain</b><span class="hint">The words in big letters, one song to a page. Good to read on a phone, and on paper.</span></span></label>
+        <label class="sp-pick"><input type="radio" name="spMode" value="slides">
+          <svg class="sp-pic" viewBox="0 0 96 64" aria-hidden="true"><rect x="3" y="2" width="90" height="60" rx="2.5" fill="#fff" stroke="#9aa3b2"/><g fill="#000"><rect x="8" y="8.500" width="39" height="22" rx="2"/><rect x="49.500" y="8.500" width="39" height="22" rx="2"/><rect x="8" y="33.500" width="39" height="22" rx="2"/><rect x="49.500" y="33.500" width="39" height="22" rx="2"/></g><g stroke-width="3"><path d="M10.500 12.300h9M52 12.300h9" stroke="#2f6fd6"/><path d="M10.500 37.300h11" stroke="#c2412d"/><path d="M52 37.300h10" stroke="#8045c9"/></g><path d="M16 19.500h23M19 24.500h17M57.500 19.500h23M60.500 24.500h17M16 44.500h23M19 49.500h17M57.500 44.500h23M60.500 49.500h17" stroke="#fff" stroke-width="1.8"/></svg>
+          <span><b>Slides</b><span class="hint">Every slide as in Preview, with its tag and number. Four big slides to a page.</span></span></label>
+      </div>
+      <fieldset class="sp-what" id="spWhat"><legend>What goes in</legend></fieldset>
+      <p class="hint" id="spNote"></p>
+    </div>
+    <div class="dlg-foot"><div class="spacer"></div><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button type="button" class="btn primary" id="spGo">Save PDF</button></div>
+  </form>
+</dialog>
+
 <dialog id="schedImportDialog" class="dialog wide">
   <form method="dialog">
     <div class="dlg-head"><h3>Import schedule</h3><button class="btn icon-only ghost" value="cancel" formnovalidate title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
@@ -907,6 +930,7 @@ if (/^https?:$/.test(location.protocol)) document.write('<link rel="manifest" hr
 <script src="js/output.js"></script>
 <script src="js/stage.js"></script>
 <script src="js/notes.js"></script>
+<script src="js/printpdf.js"></script>
 <script src="js/stream.js"></script>
 <script src="js/cameras.js"></script>
 <script src="vendor/peerjs.min.js"></script>
