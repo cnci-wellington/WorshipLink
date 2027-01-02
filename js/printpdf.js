@@ -1,8 +1,8 @@
 /* Print schedule (HymnShip 1.0.1, asked for on 2 January 2027): the open schedule as a PDF file, in one of two ways.
      Plain   the words in letters as big as the page allows, one song to a page (A4 upright): to read on a phone or to print. This is Church
              Manager's PDF of the songs (its js/songpdf.js), without the chords.
-     Slides  every slide as in Preview: black, with its coloured tag and its number, two beside each other (A4 on its side, so four big slides to a page:
-             it was three beside each other in the first sample, and too small to read).
+     Slides  every slide in a box: black letters on white (since 1.0.2; they were white on black, as in Preview, and took much ink), its section in bold
+             and its number, two beside each other (A4 on its side, so four big slides to a page).
    The file is written here, not by the browser's print window: so it is the same in the desktop app and on every phone and computer, and a click
    gives the file itself. The words are real text in the standard PDF font (Helvetica, which every viewer has), so a page is a few kilobytes and stays
    sharp however far it is zoomed. That font has the letters of English, Filipino, Spanish and the like; a macron (Maori) is drawn over its letter
@@ -258,6 +258,7 @@
       },
       line(x1, x2, y) { now.ops.push(ink(RULE) + ' RG 0.8 w ' + num(x1) + ' ' + num(now.h - y) + ' m ' + num(x2) + ' ' + num(now.h - y) + ' l S'); },
       box(x, y, w, h, r, c) { colour(c); now.ops.push(round(x, y, w, h, r) + ' f'); },
+      frame(x, y, w, h, r, c, line) { now.ops.push(ink(c) + ' RG ' + num(line) + ' w ' + round(x, y, w, h, r) + ' S'); },
       // a picture (JPEG) that fills a box with round corners
       image(p, x, y, w, h, r) { now.ops.push('q ' + round(x, y, w, h, r) + ' W n ' + num(w) + ' 0 0 ' + num(h) + ' ' + num(x) + ' ' + num(now.h - y - h) + ' cm /I' + jpeg(p) + ' Do Q'); },
       bytes() {
@@ -300,12 +301,11 @@
   }
 
   /* ---------- Slides ----------
-     A slide: { tag, part ("1/2"), colour (of its tag), lines: [text] }                       a song
-              { tag, colour, verses: [{ n, t }], head }  or  cols: [{ head, verses | text }]   a passage; two translations, or the Tithes slide
-              { tag, colour, heading, text, align, pic: { src, fit: 'contain' | 'cover', play } }   a presentation (play: a video) */
+     A slide: { tag, part ("1/2"), lines: [text] }                                    a song
+              { tag, verses: [{ n, t }], head }  or  cols: [{ head, verses | text }]   a passage; two translations, or the Tithes slide
+              { tag, heading, text, align, pic: { src, fit: 'contain' | 'cover', play } }   a presentation (play: a video) */
   const SW = H, SH = W, SM = 20, COLS = 2, GAP = 12, CW = (SW - 2 * SM - (COLS - 1) * GAP) / COLS, CH = CW * 9 / 16, R = 10;
-  const TOP = 36, LOW = 12, SIDE = 17, WHITE = '#FFFFFF', DIM = '#9AA1AD', BLACK = '#000000';
-  const mix = (c, k) => '#' + [1, 3, 5].map(i => ('0' + Math.round(parseInt(c.substr(i, 2), 16) * (1 - k) + 255 * k).toString(16)).slice(-2)).join('');
+  const TOP = 36, LOW = 12, SIDE = 17, WHITE = '#FFFFFF', BLACK = '#000000';
   // Words of different letters on one line (a verse with its small number): [{ t, f, k (size), up, c }] → rows of parts
   function runRows(runs, z, max) {
     const rows = [[]]; let x = 0;
@@ -318,7 +318,7 @@
     }
     return rows.filter(r => r.length);
   }
-  const verseRuns = vs => vs.reduce((a, v) => a.concat([{ t: v.n + '\u00A0', f: REG, k: 0.66, up: 0.3, c: DIM }, { t: v.t + ' ', f: REG, c: WHITE }]), []);
+  const verseRuns = vs => vs.reduce((a, v) => a.concat([{ t: v.n + '\u00A0', f: REG, k: 0.66, up: 0.3, c: GREY }, { t: v.t + ' ', f: REG, c: BLACK }]), []);
   // A line that takes more than one row: rows of about the same length, as on the screens (text-wrap: balance), so no word stands alone
   function evenly(t, f, z, w, rows) {
     let low = Math.max(w / rows.length, ...String(t).split(/\s+/).map(x => width(x, f) * z)), high = w, best = rows;
@@ -335,11 +335,11 @@
     };
     const runs = (r, w) => runRows(r, z, w).map(row => ({ h: z * 1.3, parts: row.map(p => ({ x: p.x, t: p.t, f: p.r.f, z: z * (p.r.k || 1), up: (p.r.up || 0) * z, c: p.r.c })) }));
     if (s.cols) {
-      const w = (room - 18) / 2; return { broken: false, blocks: s.cols.map((c, i) => ({ x: SIDE + i * (w + 18), w, rows: [].concat(c.head ? set(c.head, BOLD, 0.72, DIM, w, 'left') : [], c.verses ? runs(verseRuns(c.verses), w) : String(c.text || '').split('\n').reduce((a, t) => a.concat(t ? set(t, REG, 0.94, WHITE, w, 'left') : []), [])) })) };
+      const w = (room - 18) / 2; return { broken: false, blocks: s.cols.map((c, i) => ({ x: SIDE + i * (w + 18), w, rows: [].concat(c.head ? set(c.head, BOLD, 0.72, GREY, w, 'left') : [], c.verses ? runs(verseRuns(c.verses), w) : String(c.text || '').split('\n').reduce((a, t) => a.concat(t ? set(t, REG, 0.94, BLACK, w, 'left') : []), [])) })) };
     }
     if (s.verses) return { broken: false, blocks: [{ x: SIDE, w: room, rows: runs(verseRuns(s.verses), room) }] };
-    if (s.lines) return { blocks: [{ x: SIDE, w: room, rows: s.lines.reduce((a, t) => a.concat(set(t, BOLD, 1, WHITE, room, s.align || 'center')), []) }], broken };
-    return { blocks: [{ x: SIDE, w: room, rows: [].concat(s.heading ? set(s.heading, BOLD, 1.12, WHITE, room, s.align || 'center') : [], s.text ? String(s.text).split('\n').reduce((a, t) => a.concat(t.trim() ? set(t, REG, 1, WHITE, room, s.align || 'center') : [{ h: z * 0.6, parts: [] }]), []) : []) }], broken };
+    if (s.lines) return { blocks: [{ x: SIDE, w: room, rows: s.lines.reduce((a, t) => a.concat(set(t, REG, 1, BLACK, room, s.align || 'center')), []) }], broken };
+    return { blocks: [{ x: SIDE, w: room, rows: [].concat(s.heading ? set(s.heading, BOLD, 1.12, BLACK, room, s.align || 'center') : [], s.text ? String(s.text).split('\n').reduce((a, t) => a.concat(t.trim() ? set(t, REG, 1, BLACK, room, s.align || 'center') : [{ h: z * 0.6, parts: [] }]), []) : []) }], broken };
   }
   const SPACE = CH - TOP - LOW;
   const fits = (s, z) => { const r = slideRows(s, z); return r.blocks.every(b => tall(b.rows) <= SPACE + 0.01) && { z, broken: r.broken }; };
@@ -350,14 +350,14 @@
     for (let z = LARGE; z >= SMALL; z -= 0.5) { const r = fits(s, z); if (!r) continue; if (!r.broken) return any && z < WHOLE ? any : z; if (!any) any = z; }
     return any || SMALL;
   }
-  // A picture of the library as a JPEG of the slide's shape: as it is on the slide (all of it, or filling the slide, darker behind words)
+  // A picture of the library as a JPEG of the slide's shape: as it is on the slide (all of it, or filling the slide), very light behind words
   async function loadPic(pic, words) {
     const img = pic.src ? await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('picture')); i.src = pic.src; }).catch(e => { if (pic.play) return null; throw e; }) : null;
     const k = 2.2, cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = Math.round(CW * k); cv.height = Math.round(CH * k);
-    g.fillStyle = BLACK; g.fillRect(0, 0, cv.width, cv.height);
+    g.fillStyle = WHITE; g.fillRect(0, 0, cv.width, cv.height);
     if (img && img.naturalWidth) {
       const s = Math[pic.fit === 'cover' ? 'max' : 'min'](cv.width / img.naturalWidth, cv.height / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s;
-      g.drawImage(img, (cv.width - w) / 2, (cv.height - h) / 2, w, h); if (words) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, 0, cv.width, cv.height); }
+      g.drawImage(img, (cv.width - w) / 2, (cv.height - h) / 2, w, h); if (words) { g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(0, 0, cv.width, cv.height); }
     }
     if (pic.play) {   // a video: the play sign, as in Preview
       const x = cv.width / 2, y = cv.height * 0.55, r = cv.height * 0.13;
@@ -367,18 +367,19 @@
     return { pw: cv.width, ph: cv.height, data: atob(cv.toDataURL('image/jpeg', 0.85).split(',')[1]) };
   }
   function drawSlide(F, s, x, y, z, no, pic) {
-    F.box(x, y, CW, CH, R, BLACK); if (pic) F.image(pic, x, y, CW, CH, R);
-    const back = pic ? '#101010' : BLACK, r = slideRows(s, z, true);
+    if (pic) F.image(pic, x, y, CW, CH, R);
+    F.frame(x, y, CW, CH, R, '#3A3F47', 0.9);
+    const r = slideRows(s, z, true);
     const most = Math.max(...r.blocks.map(b => tall(b.rows)));   // (two columns begin at the same height)
     for (const b of r.blocks) {
       let at = y + TOP + Math.max(0, (SPACE - most) / 2);
-      for (const row of b.rows) { for (const p of row.parts) F.text(p.t, x + b.x + p.x, at + row.h * 0.5 + z * 0.35 - p.up, p.f, p.z, p.c, back); at += row.h; }
+      for (const row of b.rows) { for (const p of row.parts) F.text(p.t, x + b.x + p.x, at + row.h * 0.5 + z * 0.35 - p.up, p.f, p.z, p.c); at += row.h; }
     }
-    // the tag and the number lie over everything
-    const tz = 11.5, part = s.part ? '(' + s.part + ')' : '', tw = width(s.tag, BOLD) * tz + (part ? width(' ' + part, REG) * tz : 0) + 16;
-    F.box(x + 10, y + 10, tw, 20, 4, s.colour); F.text(s.tag, x + 18, y + 24.2, BOLD, tz, WHITE, s.colour); if (part) F.text(part, x + 18 + width(s.tag + ' ', BOLD) * tz, y + 24.2, REG, tz, mix(s.colour, 0.75), s.colour);
-    const nw = width(String(no), REG) * 12.5; if (pic) F.box(x + CW - nw - 20, y + 10, nw + 12, 20, 4, '#1C1C1C');   // (readable on a bright picture too)
-    F.text(String(no), x + CW - (pic ? 14 : 13) - nw, y + 24.5, REG, 12.5, pic ? WHITE : DIM, pic ? '#1C1C1C' : back);
+    // the section, in bold, and the number: over everything (on a picture each has a white spot behind it)
+    const tz = 14, part = s.part ? '(' + s.part + ')' : '', tw = width(s.tag, BOLD) * tz + (part ? width(' ' + part, REG) * tz : 0), nw = width(String(no), REG) * 12.5;
+    if (pic) { F.box(x + 7, y + 7, tw + 14, 22, 4, WHITE); F.box(x + CW - nw - 21, y + 7, nw + 14, 22, 4, WHITE); }
+    F.text(s.tag, x + 14, y + 23, BOLD, tz, BLACK); if (part) F.text(part, x + 14 + width(s.tag + ' ', BOLD) * tz, y + 23, REG, tz, BLACK);
+    F.text(String(no), x + CW - 14 - nw, y + 23, REG, 12.5, GREY);
   }
   async function slides({ title, items, progress }) {
     known = new Map();

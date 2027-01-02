@@ -241,7 +241,7 @@
     if (f.look) renderCompress();
     if (tablet) { deskPaint(f); return; }
     renderLive();
-    if (tab === 'live') { if (f.newItem || !f.hadItem) renderLiveList(); else markOn('#p-live', state.live ? state.live.index : -1); }
+    if (tab === 'live') { if (f.newItem || !f.hadItem || (f.sched && liveNote() !== shownNote)) renderLiveList(); else markOn('#p-live', state.live ? state.live.index : -1); }
     if (tab === 'schedule' && f.sched) renderSchedule();
     if (tab === 'item') { if (f.newItem || f.sched) renderItem(); else markOn('#p-item', itemLiveIndex()); }
     renderFn();
@@ -472,6 +472,14 @@
       <span class="tag ${secClass(s.label, isBibleLabel(s.label))}">${esc(s.label)}${s.part ? ' (' + esc(s.part) + ')' : ''}</span>
       <span class="tx">${esc(s.text)}</span></button>`).join('') + '</div>';
   }
+  // HymnShip 1.0.2: the note of the section that item i of the schedule stands in, on top of its slides ('' without one, or from an older computer)
+  function noteAt(i) {
+    const list = state.schedule || [];
+    for (let j = i; j >= 0; j--) if (list[j] && list[j].type === 'section') return String(list[j].note || '');
+    return '';
+  }
+  const noteHTML = t => (t ? `<p class="sec-note">${esc(t)}</p>` : '');
+  const liveNote = () => (state.live && state.live.schedIndex >= 0 ? noteAt(state.live.schedIndex) : '');
   function markOn(sel, idx) {
     $$(sel + ' .slide').forEach(b => b.classList.toggle('on', +b.dataset.i === idx));
     const on = document.querySelector(sel + ' .slide.on'); if (on) on.scrollIntoView({ block: 'nearest' });
@@ -508,10 +516,12 @@
     $('#liveText').textContent = L && L.slides[L.index] ? L.slides[L.index].text : '';
     $$('#app .modes [data-m]').forEach(b => b.classList.toggle('on', L && mode === b.dataset.m));
   }
+  let shownNote = '';
   function renderLiveList() {
     const L = state.live;
+    shownNote = liveNote();
     $('#p-live').innerHTML = L
-      ? `<h3>${esc(L.title)}</h3>` + slidesHTML(L.slides, L.index)
+      ? `<h3>${esc(L.title)}</h3>` + noteHTML(shownNote) + slidesHTML(L.slides, L.index)
       : '<p class="hint">Nothing is live yet. Pick something in Schedule, Songs or Bible.</p>';
     const on = $('#p-live .slide.on'); if (on) on.scrollIntoView({ block: 'nearest' });
   }
@@ -526,7 +536,7 @@
   function renderSchedule() {
     $('#p-schedule').innerHTML = state.schedule.length
       ? '<h3>Schedule</h3><div class="list">' + state.schedule.map((it, i) => it.type === 'section'
-          ? `<div class="sec-head">${esc(it.title)}</div>`
+          ? `<div class="sec-head">${esc(it.title)}</div>` + noteHTML(it.note)
           : `<button class="row ${it.live ? 'on' : ''}" data-i="${i}">
           <span class="ico">${it.type === 'song' ? '♪' : it.type === 'custom' ? '▣' : '✝'}</span><span class="t"><b>${esc(it.title)}</b><small>${esc(it.sub)}</small></span></button>`).join('') + '</div>'
       : '<p class="hint">The schedule is empty. Add songs or verses from the Songs and Bible tabs.</p>';
@@ -560,7 +570,7 @@
     $('#p-item').innerHTML = `<button class="back">‹ Back</button>
       <div class="item-title">${esc(v.title)}</div><div class="item-sub">${esc(v.sub || '')}</div>
       <div class="actions"><button class="big primary" data-a="live">Go live</button>${v.schedIndex >= 0 ? '' : '<button class="big" data-a="add">+ Schedule</button>'}</div>
-      <p class="hint">Tap a slide to show it.</p>` + slidesHTML(v.slides, liveIdx);
+      <p class="hint">Tap a slide to show it.</p>` + noteHTML(v.schedIndex >= 0 ? noteAt(v.schedIndex) : '') + slidesHTML(v.slides, liveIdx);
   }
   $('#p-item').addEventListener('click', e => {
     const v = itemView; if (!v) return;
@@ -789,6 +799,8 @@
     const v = itemView, grid = $('#dkGrid');
     $('#dkPvLive').hidden = !v;
     $('#dkPvAdd').hidden = !v || v.schedIndex >= 0;
+    const note = v && v.schedIndex >= 0 ? noteAt(v.schedIndex) : '';
+    $('#dkPvNote').hidden = !note; $('#dkPvNote').textContent = note;
     if (!v) {
       $('#dkPvTitle').textContent = 'Preview'; $('#dkPvSub').textContent = '';
       grid.innerHTML = '<div class="dk-empty full">Tap an item in the schedule, a song or a passage to see its slides here.<br>Tap a slide to show it.</div>';

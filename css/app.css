@@ -566,6 +566,11 @@ body.sched-ro .sched-list .x, body.sched-ro .sched-list .mv { display: none !imp
 .sched-section .x { display: none; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 3px; border-radius: 4px; }
 .sched-section .x .ic { width: 14px; height: 14px; }
 .sched-section:hover .x { display: flex; }
+.sec-has { flex: none; display: flex; color: var(--muted); } .sec-has .ic { width: 13px; height: 13px; }   /* HymnShip 1.0.2: this section has a note */
+.pv-note { flex: none; margin: 0; padding: 11px 14px 0; max-height: 92px; overflow: auto; color: var(--muted); font-size: 15px; line-height: 1.35; font-weight: 650; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
+.pv-note:hover { color: var(--text); }
+.sec-body label { display: block; } .sec-body label + label { margin-top: 12px; } .sec-body input, .sec-body textarea { display: block; width: 100%; margin-top: 5px; color: var(--text); } .sec-body textarea { height: auto; min-height: 74px; padding: 8px 10px; resize: vertical; line-height: 1.4; }
+.sec-body .hint { margin-top: 10px; }
 .sched-section .x:hover { color: var(--t-ffffff); background: var(--s-333a45); }
 .sched-section .mv { display: none; flex-direction: column; }
 .sched-section .mv .x { visibility: visible; padding: 0 4px; font-size: 10px; line-height: 14px; }

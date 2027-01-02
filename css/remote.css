@@ -54,6 +54,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .row .ico { font-size: 18px; width: 24px; text-align: center; flex: none; }
 .sec-head { margin: 10px 4px 0; padding-bottom: 4px; border-bottom: 1px solid rgba(226,176,74,.35); color: var(--t-e2b04a); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .list > .sec-head:first-child { margin-top: 0; }
+/* HymnShip 1.0.2: the note of a section, on top of the slides of everything in it (and under its heading in the schedule) */
+.sec-note { margin: 2px 4px 10px; color: var(--muted); font-size: 15px; line-height: 1.4; font-weight: 650; white-space: pre-wrap; overflow-wrap: anywhere; }
+.list > .sec-note { margin: 0 4px 2px; font-size: 13px; font-weight: 500; }
+.dk-note { flex: none; margin: 0; padding: 10px 14px 0; max-height: 84px; overflow: auto; color: var(--muted); font-size: 14px; line-height: 1.35; font-weight: 650; white-space: pre-wrap; overflow-wrap: anywhere; }
 .slide { display: block; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); }
 .slide.on { border-color: var(--live); background: rgba(229,72,77,.14); }
 .slide .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: #4b5363; color: #fff; margin-bottom: 4px; }

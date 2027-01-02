@@ -535,6 +535,16 @@
   }
   const customItem = c => ({ type: 'custom', customId: c.id, title: c.title });
   const isSection = it => !!it && it.type === 'section';
+  // HymnShip 1.0.2: a section can have a note ("Transition: Chorus to Verse", or anything else). It stands on top of every item in the section: in
+  // Preview here, and on the remote. secAt: the place of the heading that item i of the schedule stands under, or -1
+  const noteOf = sec => (isSection(sec) && typeof sec.note === 'string' ? sec.note.trim().slice(0, 300) : '');
+  const secAt = i => { let j = i; while (j >= 0 && !isSection(S.schedule[j])) j--; return j; };
+  function paintSecNote() {
+    const p = S.preview, k = p && p.schedIndex >= 0 ? secAt(p.schedIndex) : -1, t = k >= 0 ? noteOf(S.schedule[k]) : '', el = $('#pvNote');
+    el.hidden = !t;
+    if (el.textContent !== t) { el.textContent = t; el.scrollTop = 0; }
+    if (t) el.title = `The note of “${S.schedule[k].title || 'Section'}”${schedReadOnly() ? '' : ' · click to change it'}`;
+  }
   // The next schedule item that can be shown, from index i in direction d (sections are only headings).
   function nextPlayable(i, d) {
     for (let j = i + d; j >= 0 && j < S.schedule.length; j += d) if (!isSection(S.schedule[j])) return j;
@@ -673,7 +683,7 @@
   const schedReadOnly = () => !!S.folder && !editable();
   const schedCanEdit = () => !S.folder || canEdit();
   function renderSchedule() {
-    CMRemoteHost.notify(); CMCameras.notify();
+    CMRemoteHost.notify(); CMCameras.notify(); paintSecNote();
     const ol = $('#schedList');
     if (!S.schedule.length) {
       renderSchedule.sig = null;
@@ -686,12 +696,12 @@
       if (S.schedTarget === it.uid) return { small: 'adding here', title: 'New items are added at the end of this section. Click again to add at the end of the schedule.' };
       let n = 0;
       for (let j = i + 1; j < S.schedule.length && !isSection(S.schedule[j]); j++) n++;
-      return { small: n ? n + ' item' + (n === 1 ? '' : 's') : 'empty', title: 'Click to add new items to this section · double-click to rename' };
+      return { small: n ? n + ' item' + (n === 1 ? '' : 's') : 'empty', title: 'Click to add new items to this section · double-click to change its heading or its note' };
     };
     // If only the selection/live/chosen-section markers changed, patch classes (keeps double-click working).
     // (1.0.0: with the small line and "missing" too: a presentation with one slide more, a song's new artist, a deleted presentation or a translation
     //  that came kept the old line until something else changed)
-    const sig = S.schedule.map(it => { const f = itemInfo(it); return (it.uid || '') + f.title + '\n' + (f.sub || '') + (f.missing ? '!' : ''); }).join('|') + (ro ? '#ro' : '');
+    const sig = S.schedule.map(it => { const f = itemInfo(it); return (it.uid || '') + f.title + '\n' + (f.sub || '') + (f.missing ? '!' : '') + noteOf(it); }).join('|') + (ro ? '#ro' : '');
     if (sig === renderSchedule.sig && ol.children.length === S.schedule.length) {
       [...ol.children].forEach((li, i) => {
         const it = S.schedule[i];
@@ -715,7 +725,7 @@
         const note = secNote(it, i);
         return `<li class="sched-section ${S.schedTarget === it.uid ? 'is-target' : ''}" draggable="${!ro}" data-i="${i}" title="${note.title}">
         <span class="txt"><b>${esc(it.title || 'Section')}</b><small>${note.small}</small></span>
-        ${mv}<button class="x" data-ren title="Rename"><svg class="ic"><use href="#i-pen"/></svg></button>
+        ${noteOf(it) ? `<span class="sec-has" title="${esc(noteOf(it))}"><svg class="ic"><use href="#i-msg"/></svg></span>` : ''}${mv}<button class="x" data-ren title="Heading and note"><svg class="ic"><use href="#i-pen"/></svg></button>
         <button class="x" data-del="${i}" title="Remove this heading (the items under it stay)"><svg class="ic"><use href="#i-x"/></svg></button></li>`;
       }
       const info = itemInfo(it);
@@ -808,12 +818,31 @@
   const delNote = () => offlineMode() ? ' Offline mode: it is deleted on this computer only.' : S.cloud ? ' It disappears on every device (Cloudflare can take the library back to any moment in the last 7 days: Time Travel).' : ' It disappears on every device (it goes to the Google Drive bin).';
   const confirmDelete = (what, extra) => confirmTyped(`Delete ${what.kind}`, `Delete ${what.name} from ${libWord()}?${extra || ''}${delNote()}`, 'Delete');
 
+  // HymnShip 1.0.2: a section's heading and its note. Resolves to { title, note }, or to null when cancelled. Enter in the heading is the button;
+  // in the note it is a new line (Ctrl+Enter the button).
+  function askSection(sec, toNote) {
+    return new Promise(resolve => {
+      const d = $('#secDialog'), name = $('#secName'), note = $('#secNote');
+      if (d.open) d.close('cancel');
+      $('#secTitle').textContent = sec ? 'Section' : 'Add section'; $('#secOk').textContent = sec ? 'Save' : 'Add section';
+      name.value = sec ? sec.title || '' : ''; note.value = sec ? noteOf(sec) : '';
+      d.returnValue = '';
+      const onKey = e => { if (e.key === 'Enter' && !e.isComposing && (e.target === name || e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); d.close('ok'); } };
+      const onClose = () => {
+        d.removeEventListener('keydown', onKey); d.removeEventListener('close', onClose);
+        resolve(d.returnValue === 'ok' ? { title: name.value.trim().slice(0, 60), note: note.value.replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{2,}/g, '\n').trim().slice(0, 300) } : null);
+      };
+      d.addEventListener('keydown', onKey); d.addEventListener('close', onClose);
+      d.showModal();
+      const at = toNote ? note : name; at.focus(); if (!toNote) at.select(); else at.setSelectionRange(at.value.length, at.value.length);
+    });
+  }
   async function addSection() {
     if (!schedCanEdit()) return;
-    const t = await askText('Add section', 'Section heading, for example Worship, Word or Announcements:', '', 'Add section');
-    const title = (t || '').trim().slice(0, 60);
-    if (!title || !schedCanEdit()) return;
-    const sec = { type: 'section', uid: uid('s'), title };
+    const a = await askSection(null);
+    if (!a || !a.title || !schedCanEdit()) return;
+    const sec = { type: 'section', uid: uid('s'), title: a.title };
+    if (a.note) sec.note = a.note;
     // After the chosen section's items, otherwise at the end
     let at = S.schedule.length;
     const ti = S.schedTarget ? S.schedule.findIndex(x => x.uid === S.schedTarget) : -1;
@@ -823,14 +852,18 @@
     scheduleEdited(); renderSchedule(); renderLive();
     const li = $(`#schedList [data-i="${at}"]`); if (li) li.scrollIntoView({ block: 'nearest' });
   }
-  async function renameSection(i) {
+  async function changeSection(i, toNote) {
     const it = S.schedule[i];
     if (!isSection(it) || !schedCanEdit()) return;
-    const t = await askText('Rename section', 'Section heading:', it.title || '', 'Rename');
-    const title = (t || '').trim().slice(0, 60);
+    const a = await askSection(it, toNote);
     const j = S.schedule.findIndex(x => x.uid === it.uid);   // found again: another device may have changed the schedule meanwhile
-    if (!title || j < 0 || !schedCanEdit() || title === S.schedule[j].title) return;
-    S.schedule[j] = { ...S.schedule[j], title };
+    if (!a || j < 0 || !schedCanEdit()) return;
+    const was = S.schedule[j], now = { ...was };
+    // (only what was changed here: the heading or the note that another device changed in the meantime stays)
+    if (a.title && a.title !== (it.title || '')) now.title = a.title;
+    if (a.note !== noteOf(it)) { if (a.note) now.note = a.note; else delete now.note; }
+    if (JSON.stringify(now) === JSON.stringify(was)) return;
+    S.schedule[j] = now;
     scheduleEdited(); renderSchedule(); renderLive();
   }
   function removeScheduleItem(i) {
@@ -890,6 +923,7 @@
   function renderPreview() {
     const grid = $('#slideGrid');
     const p = S.preview;
+    paintSecNote();
     $('#pvAdd').hidden = $('#pvLive').hidden = !p;
     $('#pvEdit').hidden = !(p && ((p.item.type === 'song' && resolveSong(p.item)) || (p.item.type === 'custom' && resolveCustom(p.item))));
     $('#pvEdit').textContent = p && p.item.type === 'custom' ? 'Edit presentation' : 'Edit song';
@@ -3508,6 +3542,11 @@
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const out = frame.filter(x => !(B.has(x.uid) && (!L.has(x.uid) || !R.has(x.uid)))).map(x => {
       const b = B.get(x.uid), l = L.get(x.uid), r = R.get(x.uid);
+      if (l && b && r && isSection(l) && !same(l, b) && !same(r, b)) {   // HymnShip 1.0.2: a section has a heading and a note: one changed here, the other there
+        const m = { ...r };
+        for (const k of ['title', 'note']) if (l[k] !== b[k]) { if (l[k] === undefined) delete m[k]; else m[k] = l[k]; }
+        return m;
+      }
       return l && b && !same(l, b) ? l : (r || l);
     });
     // Items new on the other side go before the item that follows them there (at the end if none does).
@@ -4060,7 +4099,6 @@
      Plain: the words in big letters, one song to a page. Slides: every slide as in Preview. In the desktop app the file goes to Downloads and opens; on
      the website it is downloaded (a phone gets its share menu). */
   const PRINT_KEY = 'cm-print';
-  const TAG_COLOUR = { 'sec-verse': '#2F6FD6', 'sec-chorus': '#C2412D', 'sec-pre': '#0F8F86', 'sec-bridge': '#8045C9', 'sec-end': '#A06A12', 'sec-bible': '#4D6B3A', 'sec-custom': '#6B4FA8', 'sec-notes': '#8A6A1C', 'sec-other': '#4B5363' };
   const PRINT_KINDS = [['song', 'Songs'], ['bible', 'Bible verses'], ['custom', 'Presentations']];
   function openSchedPrint() {
     if (!S.schedule.some(it => !isSection(it))) { toast('The schedule is empty: add songs, scripture or presentations first.', 'warn', 'print'); return; }
@@ -4087,20 +4125,20 @@
         r.meta = [sec, s.artist ? 'by ' + s.artist : ''].filter(Boolean).join(' · ');
         r.credit = [c ? (/^(©|\(c\)|copyright\b)/i.test(c) || !/^\d{4}\b/.test(c) ? c : '© ' + c) : '', s.ccli ? 'CCLI Song # ' + s.ccli : '', lic && (c || s.ccli) ? 'CCLI Licence # ' + lic : ''].filter(Boolean).join(' · ');
         r.sections = s.sections.map((x, i) => ({ label: x.label && !(i && s.sections[i - 1].label === x.label) ? x.label : '', lines: x.lines }));
-        r.slides = slides.map(x => ({ tag: x.label, part: x.part, colour: TAG_COLOUR[sectionClass(x.label)], lines: x.lines.map(l => (st.uppercase ? l.toUpperCase() : l)), align: st.align }));
+        r.slides = slides.map(x => ({ tag: x.label, part: x.part, lines: x.lines.map(l => (st.uppercase ? l.toUpperCase() : l)), align: st.align }));
       } else if (it.type === 'bible') {
         r.meta = [sec, info.sub].filter(Boolean).join(' · ');
         const lines = k => slides.flatMap(x => x[k] || []).map(v => `${v.n}  ${v.t}`);
         r.sections = slides[0].verses2 ? [{ label: slides[0].abbr, lines: lines('verses') }, { label: slides[0].abbr2, lines: lines('verses2') }] : [{ label: '', lines: lines('verses') }];
         const giving = t => [t.name, t.number, t.code, t.reference].filter(Boolean).join('\n');
-        r.slides = slides.map(x => ({ tag: x.label, colour: TAG_COLOUR['sec-bible'], ...(x.verses2 ? { cols: [{ head: x.abbr, verses: x.verses }, { head: x.abbr2, verses: x.verses2 }] } : x.tithes ? { cols: [{ head: 'Online tithes', text: giving(x.tithes) }, { head: '', verses: x.verses }] } : { verses: x.verses }) }));
+        r.slides = slides.map(x => ({ tag: x.label, ...(x.verses2 ? { cols: [{ head: x.abbr, verses: x.verses }, { head: x.abbr2, verses: x.verses2 }] } : x.tithes ? { cols: [{ head: 'Online tithes', text: giving(x.tithes) }, { head: '', verses: x.verses }] } : { verses: x.verses }) }));
       } else {
         r.meta = sec;
         r.sections = slides.map(x => ({ label: x.label, lines: x.custom.layout === 'image' || x.custom.layout === 'video' ? [] : [...(String(x.custom.heading || '').trim() ? [{ head: x.custom.heading.trim() }] : []), ...String(x.custom.text || '').split('\n').map(t => t.trim()).filter(Boolean)] })).filter(x => x.lines.length);
         if (mode === 'plain' && !r.sections.length) continue;   // (only pictures or videos: nothing to read)
         r.slides = slides.map(x => {
           const c = x.custom, vid = c.layout === 'video', words = c.layout !== 'image' && !vid, pic = vid ? c.poster : c.layout !== 'text' && c.image;
-          return { tag: x.label, part: vid ? 'video' : '', colour: TAG_COLOUR['sec-custom'], heading: words ? c.heading : '', text: words ? c.text : pic || vid ? '' : '(a picture)', align: st.align, pic: pic || vid ? { src: pic ? picSrc(pic) : '', fit: c.layout === 'image' || vid ? 'contain' : 'cover', play: vid } : null };
+          return { tag: x.label, part: vid ? 'video' : '', heading: words ? c.heading : '', text: words ? c.text : pic || vid ? '' : '(a picture)', align: st.align, pic: pic || vid ? { src: pic ? picSrc(pic) : '', fit: c.layout === 'image' || vid ? 'contain' : 'cover', play: vid } : null };
         });
       }
       r.n = ++n; out.push(r);
@@ -5347,7 +5385,7 @@
         scheduleEdited(); renderSchedule(); renderPreview(); renderLive();
         return;
       }
-      if (e.target.closest('[data-ren]')) { renameSection(i); return; }
+      if (e.target.closest('[data-ren]')) { changeSection(i); return; }
       const it = S.schedule[i];
       if (isSection(it)) {   // choose (or un-choose) the section that new items are added to
         S.schedTarget = S.schedTarget === it.uid ? null : it.uid;
@@ -5360,8 +5398,9 @@
     $('#schedList').addEventListener('dblclick', e => {
       const row = e.target.closest('[data-i]'); if (!row || e.target.closest('[data-del], [data-move], [data-ren]')) return;
       const i = +row.dataset.i;
-      if (isSection(S.schedule[i])) renameSection(i); else goLive(S.schedule[i], 0, i);
+      if (isSection(S.schedule[i])) changeSection(i); else goLive(S.schedule[i], 0, i);
     });
+    $('#pvNote').onclick = () => { const p = S.preview, k = p && p.schedIndex >= 0 ? secAt(p.schedIndex) : -1; if (k >= 0 && !String(getSelection())) changeSection(k, true); };   // HymnShip 1.0.2
     // Drag & drop into / within schedule
     const sched = $('#schedList');
     sched.addEventListener('dragstart', e => {
@@ -7783,7 +7822,7 @@
       return {
         mode: L ? S.mode : (S.mode === 'live' ? 'clear' : S.mode),
         live: L ? { ...itemInfo(L.item), type: L.item.type, index: L.index, schedIndex: L.schedIndex, slides: L.slides.map(slidePreview) } : null,
-        schedule: S.schedule.map((it, i) => ({ ...itemInfo(it), type: it.type, live: !!(L && L.schedIndex === i) })),
+        schedule: S.schedule.map((it, i) => ({ ...itemInfo(it), type: it.type, live: !!(L && L.schedIndex === i), ...(noteOf(it) ? { note: noteOf(it) } : {}) })),   // (note: HymnShip 1.0.2)
         bibleId: S.bibleId,
         // 17.5: the Function tab, for tablets (the timer's time left as it is now; the tablet counts on from there)
         fn: { msg: { text: S.fn.msg.text, on: S.fn.msg.on }, stageMsg: { text: S.fn.stageMsg.text, on: S.fn.stageMsg.on }, timer: { run: S.fn.timer.run, left: timerOn(S.fn.timer) ? Math.round(timerLeft(S.fn.timer)) : 0, dur: S.fn.timer.dur } },
