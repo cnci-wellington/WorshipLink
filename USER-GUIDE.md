@@ -1,4 +1,4 @@
-# HymnShip — User Guide (version 1.0.2)
+# HymnShip — User Guide (version 1.0.3)
 
 A worship presentation app for songs and scripture, in the spirit of EasyWorship, ProPresenter and FreeShow.
 
@@ -59,14 +59,14 @@ The library — songs, Bibles, backgrounds (pictures and moving backgrounds), sc
         └── each device keeps a saved copy of the whole library: it presents without internet (read-only)
 ```
 
-**The files** of HymnShip 1.0.2, at www.hymnship.workers.dev and in the releases at github.com/HymnShip/Software:
+**The files** of HymnShip 1.0.3, at www.hymnship.workers.dev and in the releases at github.com/HymnShip/Software:
 
 | File | What it is |
 |---|---|
-| `HymnShip-Setup-1.0.2.exe` | The desktop app for Windows 10 and 11 (64-bit) |
-| `HymnShip-1.0.2-Mac-Apple-chip.dmg`, `HymnShip-1.0.2-Mac-Intel.dmg` | The desktop app for a Mac with an Apple chip (M1 and later), and with an Intel processor |
-| `hymnship_1.0.2_amd64.deb` | The desktop app for Linux (64-bit; Ubuntu, Linux Mint, Debian…) |
-| `HymnShip-1.0.2-Web.zip` | The church website (this guide calls its folder `church-app`), for the optional syncing. Its `js/config.js` comes empty. |
+| `HymnShip-Setup-1.0.3.exe` | The desktop app for Windows 10 and 11 (64-bit) |
+| `HymnShip-1.0.3-Mac-Apple-chip.dmg`, `HymnShip-1.0.3-Mac-Intel.dmg` | The desktop app for a Mac with an Apple chip (M1 and later), and with an Intel processor |
+| `hymnship_1.0.3_amd64.deb` | The desktop app for Linux (64-bit; Ubuntu, Linux Mint, Debian…) |
+| `HymnShip-1.0.3-Web.zip` | The church website (this guide calls its folder `church-app`), for the optional syncing. Its `js/config.js` comes empty. |
 | The *HymnShip Setup Guide* and the *User's Manual* | At www.hymnship.workers.dev only, as PDF files |
 | *HymnShip Starter Library* | At www.hymnship.workers.dev only: 8 public-domain hymns and two public-domain Bibles (Young's Literal Translation, Ang Dating Biblia 1905) to import with **Import a library folder…** (section 5). KJV is built into the app. |
 
@@ -77,7 +77,7 @@ The library — songs, Bibles, backgrounds (pictures and moving backgrounds), sc
 2. **Add and change things in the app**, not by uploading files into the Drive folder by hand (the app can't see files it didn't put there).
 3. **Changes need internet.** Offline, a device shows its saved copy and everything still presents, but nothing can be changed until it's back online.
 
-**New in 1.0.2:** a section of the schedule can have a **note**, above the slides of everything in it (section 12). New in 1.0.1: **Print…** under the schedule makes a PDF file of it. HymnShip's first version was 1.0.0 (1 January 2027). What a version brings is in the release notes, and in the app when it offers the update.
+**New in 1.0.3:** **Print… → Slides** fills an upright page: three or four big slides to a page, each song on a page of its own, the note of its section at the top right (section 12). New in 1.0.2: a section of the schedule can have a **note**, above the slides of everything in it (section 12). New in 1.0.1: **Print…** under the schedule makes a PDF file of it. HymnShip's first version was 1.0.0 (1 January 2027). What a version brings is in the release notes, and in the app when it offers the update.
 
 **Updating to a new version**
 1. **The desktop app updates itself from GitHub.** When HymnShip opens and a newer release is out (github.com/HymnShip/Software), a bar says so: **Update now…** downloads the Windows installer with a progress card (**Cancel** is safe), closes HymnShip and opens the installer (Windows may say *Windows protected your PC*: **More info → Run anyway**). On a Mac or Linux the file opens in the browser. **Later** waits for a still newer version. **Settings → Updates** has **Check now** and the check at the start (on or off). It works in Offline mode too; it only needs the internet. Or install the new version by hand, over the old one (section 4). The library, settings and sign-in stay.
@@ -185,7 +185,7 @@ Each computer installs it once, with the installer for its system.
 **Getting it onto a computer:** on that computer, open your HymnShip website and click **Desktop app** at the top. It downloads the file this computer needs straight away, from HymnShip's own releases on GitHub (github.com/HymnShip/Software). A `desktopLink` in `js/config.js` sends people somewhere else: another GitHub repository, or a Google Drive folder (the button then names the file and opens the folder) — the *HymnShip Setup Guide*, step 4 and *The desktop app on GitHub*. Or download the file from the page where you got HymnShip (Windows, Mac or Linux, below). Later versions: the desktop app offers them itself (Update now…).
 
 ### Windows 10 / 11
-1. Open `HymnShip-Setup-1.0.2.exe`. If the browser says it isn't commonly downloaded, choose **Keep**.
+1. Open `HymnShip-Setup-1.0.3.exe`. If the browser says it isn't commonly downloaded, choose **Keep**.
 2. The first time, Windows may say **"Windows protected your PC"**: click **More info → Run anyway**. (The app isn't signed with a paid code-signing certificate.)
 3. Choose **Only for me** (it goes in your own folder; no administrator needed) or **Anyone who uses this computer** (asks for an administrator), click **Next**, keep the folder it offers, and click **Install**.
 4. **HymnShip Desktop** is added to the **Start menu** and the **desktop**. Leave **Run HymnShip** ticked and click **Finish** to open it.
@@ -193,7 +193,7 @@ Each computer installs it once, with the installer for its system.
 6. **To remove it:** **Settings → Apps → Installed apps → HymnShip Desktop → ⋯ → Uninstall**. The library and settings stay on the computer.
 
 ### Mac
-1. Choose the right file: **Apple menu → About This Mac**. *Chip: Apple M…* → `HymnShip-1.0.2-Mac-Apple-chip.dmg`; *Processor: Intel…* → `HymnShip-1.0.2-Mac-Intel.dmg`.
+1. Choose the right file: **Apple menu → About This Mac**. *Chip: Apple M…* → `HymnShip-1.0.3-Mac-Apple-chip.dmg`; *Processor: Intel…* → `HymnShip-1.0.3-Mac-Intel.dmg`.
 2. Double-click it. In the window that opens, drag **HymnShip** onto **Applications**. Then eject the HymnShip disk (⏏ next to it in Finder's sidebar).
 3. The first time, macOS blocks it because it isn't signed by an Apple-registered developer:
    - **macOS 15 (Sequoia) and later:** open HymnShip from Applications → **Done** → **System Settings → Privacy & Security** → scroll down to **Security** → *"HymnShip" was blocked…* → **Open Anyway** → **Open Anyway** → enter your Mac password.
@@ -205,7 +205,7 @@ Each computer installs it once, with the installer for its system.
 
 ### Linux (64-bit, .deb)
 For Ubuntu, Linux Mint, Debian, Zorin OS, Pop!_OS and the other Linux systems that install `.deb` packages.
-1. Install `hymnship_1.0.2_amd64.deb`: right-click it → **Open With → App Center** (Ubuntu; elsewhere, the system's software installer) → **Install**, and type your password. Or in a terminal, in the folder with the file: `sudo apt install ./hymnship_1.0.2_amd64.deb`.
+1. Install `hymnship_1.0.3_amd64.deb`: right-click it → **Open With → App Center** (Ubuntu; elsewhere, the system's software installer) → **Install**, and type your password. Or in a terminal, in the folder with the file: `sudo apt install ./hymnship_1.0.3_amd64.deb`.
 2. Open **HymnShip Desktop** from the applications menu (or type `hymnship` in a terminal).
 3. **A new version:** install its `.deb` the same way; it replaces the old one. The library, settings and sign-in stay.
 4. **To remove it:** `sudo apt remove hymnship` (the library and settings stay in your home folder).
@@ -522,7 +522,7 @@ The schedule is kept in the shared library (on Cloudflare or in Google Drive) an
 **Sections.** **Add section** (below the schedule) puts in a heading such as *Worship*, *Word* or *Announcements* to group the items. Headings show as a band in the theme colour (gold in Dark, blue in Blue, and so on), and the items under a heading have a thin stripe in the same colour.
 - **Click a heading** to choose it: it says *adding here*, and what you add next goes to the end of that section instead of the end of the schedule. Click it again to stop. A new section is chosen straight away, so you can add a section and then its items.
 - **Double-click** a heading (or click the pencil) to change its name or its note; **✕** removes only the heading (the items under it stay). Headings move like items.
-- **A note:** write anything you like in **Note**, for example *Transition: Chorus to Verse*. It is above the slides of every item in that section, in Preview and on the phone or tablet remote, and the heading shows a small sign. Click the note to change it; an empty one takes it away. It is for the people at the computer: the screens don't show it, and it isn't in the PDF.
+- **A note:** write anything you like in **Note**, for example *Transition: Chorus to Verse*. It is above the slides of every item in that section, in Preview and on the phone or tablet remote, and the heading shows a small sign. Click the note to change it; an empty one takes it away. It is for the people at the computer and for the band: the screens don't show it. On printed **Slides** it is at the top right of each page.
 - Headings only organise: **Next** and *Up next* skip them, and nothing shows on screen for them.
 
 On a website with no library set up, the schedule stays on that device: **Save** downloads it as a file and **Open** opens such a file.
@@ -530,7 +530,7 @@ On a website with no library set up, the schedule stays on that device: **Save**
 ### Print the schedule (PDF)
 **Print…**, beside **Add section** under the schedule (or **Ctrl+P**), makes a PDF file of the open schedule. It works on every computer, tablet and phone, also without the church password (on a library that others may read). Choose how it looks:
 - **Plain** — the words in big letters, one song to a page (a long one takes more), with its title, who it is by, its sections and, where the song has them, its copyright and CCLI number. Good to read on a phone, for a musician's stand, or on paper.
-- **Slides** — every slide in a box, with its section in bold (*Verse 1*, *Chorus*…) and its number, two beside each other, four to a page. The words are black on white, so printing takes little ink. Presentations come with their pictures (a light one behind words); a video shows its first picture.
+- **Slides** — every slide in a box, with its section in bold (*Verse 1*, *Chorus*…) and its number, one under the other on an upright page: three to a page, with letters as big as the page allows. A song that then takes a page less gets four to a page, as long as its letters stay big. Every song, passage and presentation starts on a new page, with its title at the top left and the note of its section at the top right. The words are black on white, so printing takes little ink. Presentations come with their pictures (a light one behind words); a video shows its first picture.
 
 **What goes in:** untick Songs, Bible verses or Presentations to leave them out. HymnShip remembers the choice on that computer. Items that are no longer in the library are left out (it says so). **Save PDF** then makes the file, named after the schedule:
 - **on a computer with the desktop app** it is saved in Downloads and opens by itself; print it from there (Ctrl+P);

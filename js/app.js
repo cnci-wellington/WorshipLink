@@ -4096,7 +4096,7 @@
   }
 
   /* ---------- 1.0.1: Print schedule: the open schedule as a PDF file, Plain or Slides (js/printpdf.js makes it) ----------
-     Plain: the words in big letters, one song to a page. Slides: every slide as in Preview. In the desktop app the file goes to Downloads and opens; on
+     Plain: the words in big letters, one song to a page. Slides: every slide in a box, with the section's note. In the desktop app the file goes to Downloads and opens; on
      the website it is downloaded (a phone gets its share menu). */
   const PRINT_KEY = 'cm-print';
   const PRINT_KINDS = [['song', 'Songs'], ['bible', 'Bible verses'], ['custom', 'Presentations']];
@@ -4113,13 +4113,13 @@
   }
   // What is in the schedule, as js/printpdf.js takes it
   async function printItems(kinds, mode) {
-    const out = [], st = S.settings; let sec = '', n = 0;
+    const out = [], st = S.settings; let sec = '', note = '', n = 0;
     for (const it of [...S.schedule]) {
-      if (isSection(it)) { sec = it.title || ''; continue; }
+      if (isSection(it)) { sec = it.title || ''; note = noteOf(it); continue; }
       if (!kinds.includes(it.type)) continue;
       if (it.type === 'bible') for (const id of [it.bibleId, it.bibleId2]) { const b = id && S.bibles.get(id); if (b && b._parked) await wakeBible(b); }
       const info = itemInfo(it), slides = info.missing ? [] : buildSlides(it); if (!slides.length) continue;
-      const r = { n: 0, title: info.title, meta: '', credit: '', sections: [], slides: [] };
+      const r = { n: 0, title: info.title, meta: '', note, credit: '', sections: [], slides: [] };
       if (it.type === 'song') {
         const s = resolveSong(it), lic = String(st.ccliLicence || '').trim(), c = String(s.copyright || '').trim();
         r.meta = [sec, s.artist ? 'by ' + s.artist : ''].filter(Boolean).join(' · ');

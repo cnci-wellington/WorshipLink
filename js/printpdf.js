@@ -2,7 +2,7 @@
      Plain   the words in letters as big as the page allows, one song to a page (A4 upright): to read on a phone or to print. This is Church
              Manager's PDF of the songs (its js/songpdf.js), without the chords.
      Slides  every slide in a box: black letters on white (since 1.0.2; they were white on black, as in Preview, and took much ink), its section in bold
-             and its number, two beside each other (A4 on its side, so four big slides to a page).
+             and its number, one under the other (A4 upright, three big slides to a page or four; since 1.0.3).
    The file is written here, not by the browser's print window: so it is the same in the desktop app and on every phone and computer, and a click
    gives the file itself. The words are real text in the standard PDF font (Helvetica, which every viewer has), so a page is a few kilobytes and stays
    sharp however far it is zoomed. That font has the letters of English, Filipino, Spanish and the like; a macron (Maori) is drawn over its letter
@@ -14,7 +14,7 @@
      - A line stays whole if letters of 19 or more manage that. A page breaks between two sections where that costs little.
      - The margin is 5 mm: home and office printers can't print closer to the paper's edge than 3 to 5.
    No dependencies. js/app.js (openSchedPrint) gives it what is in the schedule:
-     { title, items: [{ n, title, meta, credit, sections: [{ label, lines: [text or { head: text }] }], slides: [see slides()] }] } */
+     { title, items: [{ n, title, meta, note (of its section), credit, sections: [{ label, lines: [text or { head: text }] }], slides: [see slides()] }] } */
 (function () {
   'use strict';
   // A4, in points (72 to the inch)
@@ -301,11 +301,13 @@
   }
 
   /* ---------- Slides ----------
+     A4 upright, one slide under the other, three to a page, as big as the page allows (since 1.0.3, asked for on 2 January 2027; it was two beside each
+     other, four to a page on its side). Four to a page where the item then takes a page less and its letters stay big. Every song, passage and
+     presentation begins on a page of its own. At the top: its title and who it is by, and at the right the note of its section, on each of its pages.
      A slide: { tag, part ("1/2"), lines: [text] }                                    a song
               { tag, verses: [{ n, t }], head }  or  cols: [{ head, verses | text }]   a passage; two translations, or the Tithes slide
               { tag, heading, text, align, pic: { src, fit: 'contain' | 'cover', play } }   a presentation (play: a video) */
-  const SW = H, SH = W, SM = 20, COLS = 2, GAP = 12, CW = (SW - 2 * SM - (COLS - 1) * GAP) / COLS, CH = CW * 9 / 16, R = 10;
-  const TOP = 36, LOW = 12, SIDE = 17, WHITE = '#FFFFFF', BLACK = '#000000';
+  const PER = 3, GAP = 7, R = 9, CW = WIDE, TOP = 27, LOW = 8, SIDE = 16, WHITE = '#FFFFFF', BLACK = '#000000';
   // Words of different letters on one line (a verse with its small number): [{ t, f, k (size), up, c }] → rows of parts
   function runRows(runs, z, max) {
     const rows = [[]]; let x = 0;
@@ -319,44 +321,59 @@
     return rows.filter(r => r.length);
   }
   const verseRuns = vs => vs.reduce((a, v) => a.concat([{ t: v.n + '\u00A0', f: REG, k: 0.66, up: 0.3, c: GREY }, { t: v.t + ' ', f: REG, c: BLACK }]), []);
-  // A line that takes more than one row: rows of about the same length, as on the screens (text-wrap: balance), so no word stands alone
+  // A line that takes more than one row: the same number of rows, but each begins where a phrase does ("I once was lost but now I'm found, / was blind
+  // but now I see"), or else so that they are about as long as each other and no word stands alone. Every way to cut it is weighed: how much room its rows
+  // leave, and ODD for each row that doesn't end with a comma or another sign
+  const SIGN = /[,;:.!?\u2026\u2014\u2013]["'\u201D\u2019)\]]*\s*$/, ODD = 0.2;
   function evenly(t, f, z, w, rows) {
-    let low = Math.max(w / rows.length, ...String(t).split(/\s+/).map(x => width(x, f) * z)), high = w, best = rows;
-    for (let i = 0; i < 8 && low < high; i++) { const mid = (low + high) / 2, r = wrapWords(t, f, z, mid, 0); if (r.length <= rows.length) { best = r; high = mid; } else low = mid; }
-    return best;
+    const W = String(t).trim().replace(/\s+/g, ' ').match(BITS) || [], n = W.length, x = [0], end = [], back = []; let cost = [0];
+    W.forEach((b, i) => { end.push(x[i] + width(b.trim(), f) * z); x.push(x[i] + width(b, f) * z); });
+    for (let k = 1; k <= rows.length; k++) {   // cost[j]: the first j words in k rows, the best way; back: where the last of these rows begins
+      const next = [], from = [];
+      for (let j = k; j <= n; j++) for (let i = k - 1; i < j; i++) {
+        const wide = end[j - 1] - x[i]; if (cost[i] === undefined || wide > w + 0.01) continue;
+        const c = cost[i] + (1 - wide / w) ** 2 + (j === n || SIGN.test(W[j - 1]) ? 0 : ODD); if (next[j] === undefined || c < next[j]) { next[j] = c; from[j] = i; }
+      }
+      cost = next; back.push(from);
+    }
+    if (cost[n] === undefined) return rows;   // (a word wider than the box has been cut)
+    const out = []; for (let k = rows.length - 1, j = n; k >= 0; k--) { const i = back[k][j]; out.unshift(W.slice(i, j).join('').trim()); j = i; }
+    return out;
   }
   // The blocks of a slide at letter size z: each { x, w, rows: [{ h, parts: [{ x, t, f, z, up, c }] }] }; and whether a line of a song had to be broken
   function slideRows(s, z, even) {
     const room = CW - 2 * SIDE; let broken = false;
-    const set = (t, f, k, c, w, align, lead) => {
+    const set = (t, f, k, c, w, align) => {
       let list = wrapWords(t, f, z * k, w, 0);
       if (list.length > 1) { broken = true; if (even) list = evenly(t, f, z * k, w, list); }
-      return list.map(x => { const wd = width(x, f) * z * k; return { h: z * k * (lead || 1.3), parts: [{ x: align === 'left' ? 0 : align === 'right' ? w - wd : (w - wd) / 2, t: x, f, z: z * k, up: 0, c }] }; });
+      return list.map(x => { const wd = width(x, f) * z * k; return { h: z * k * 1.28, parts: [{ x: align === 'left' ? 0 : align === 'right' ? w - wd : (w - wd) / 2, t: x, f, z: z * k, up: 0, c }] }; });
     };
-    const runs = (r, w) => runRows(r, z, w).map(row => ({ h: z * 1.3, parts: row.map(p => ({ x: p.x, t: p.t, f: p.r.f, z: z * (p.r.k || 1), up: (p.r.up || 0) * z, c: p.r.c })) }));
+    const runs = (r, w) => runRows(r, z, w).map(row => ({ h: z * 1.28, parts: row.map(p => ({ x: p.x, t: p.t, f: p.r.f, z: z * (p.r.k || 1), up: (p.r.up || 0) * z, c: p.r.c })) }));
     if (s.cols) {
-      const w = (room - 18) / 2; return { broken: false, blocks: s.cols.map((c, i) => ({ x: SIDE + i * (w + 18), w, rows: [].concat(c.head ? set(c.head, BOLD, 0.72, GREY, w, 'left') : [], c.verses ? runs(verseRuns(c.verses), w) : String(c.text || '').split('\n').reduce((a, t) => a.concat(t ? set(t, REG, 0.94, BLACK, w, 'left') : []), [])) })) };
+      const w = (room - 22) / 2; return { broken: false, blocks: s.cols.map((c, i) => ({ x: SIDE + i * (w + 22), w, rows: [].concat(c.head ? set(c.head, BOLD, 0.72, GREY, w, 'left') : [], c.verses ? runs(verseRuns(c.verses), w) : String(c.text || '').split('\n').reduce((a, t) => a.concat(t ? set(t, REG, 0.94, BLACK, w, 'left') : []), [])) })) };
     }
     if (s.verses) return { broken: false, blocks: [{ x: SIDE, w: room, rows: runs(verseRuns(s.verses), room) }] };
     if (s.lines) return { blocks: [{ x: SIDE, w: room, rows: s.lines.reduce((a, t) => a.concat(set(t, REG, 1, BLACK, room, s.align || 'center')), []) }], broken };
     return { blocks: [{ x: SIDE, w: room, rows: [].concat(s.heading ? set(s.heading, BOLD, 1.12, BLACK, room, s.align || 'center') : [], s.text ? String(s.text).split('\n').reduce((a, t) => a.concat(t.trim() ? set(t, REG, 1, BLACK, room, s.align || 'center') : [{ h: z * 0.6, parts: [] }]), []) : []) }], broken };
   }
-  const SPACE = CH - TOP - LOW;
-  const fits = (s, z) => { const r = slideRows(s, z); return r.blocks.every(b => tall(b.rows) <= SPACE + 0.01) && { z, broken: r.broken }; };
-  // The biggest letters for a slide: 20 points and less. A line stays whole as long as letters of 15 manage that
-  const LARGE = 20, WHOLE = 15, SMALL = 8;
-  function best(s) {
+  // The biggest letters for a slide in a box of that height: 32 points and less. A line stays whole where that costs less than a seventh of their size
+  // (27 points with whole lines are better than 32 with a broken one); otherwise it goes on in a second row
+  const LARGE = 32, SMALL = 8, WORTH = 6 / 7;
+  function best(s, high) {
     let any = 0;
-    for (let z = LARGE; z >= SMALL; z -= 0.5) { const r = fits(s, z); if (!r) continue; if (!r.broken) return any && z < WHOLE ? any : z; if (!any) any = z; }
+    for (let z = LARGE; z >= SMALL && (!any || z >= any * WORTH); z -= 0.5) { const r = slideRows(s, z); if (!r.blocks.every(b => tall(b.rows) <= high - TOP - LOW + 0.01)) continue; if (!r.broken) return z; if (!any) any = z; }
     return any || SMALL;
   }
-  // A picture of the library as a JPEG of the slide's shape: as it is on the slide (all of it, or filling the slide), very light behind words
-  async function loadPic(pic, words) {
+  // The same letters for all slides of an item, unless one of them has so much on it that the others would get much smaller for it
+  const BIG_ENOUGH = 22;
+  const sizesOf = (it, high) => { const z = it.slides.map(s => best(s, high)), same = Math.max(Math.min(...z), BIG_ENOUGH); return z.map(x => Math.min(same, x)); };
+  // A picture of the library as a JPEG of the box's shape: all of it (or filling the box, very light, behind words)
+  async function loadPic(pic, words, high) {
     const img = pic.src ? await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('picture')); i.src = pic.src; }).catch(e => { if (pic.play) return null; throw e; }) : null;
-    const k = 2.2, cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = Math.round(CW * k); cv.height = Math.round(CH * k);
+    const k = 2, cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = Math.round(CW * k); cv.height = Math.round(high * k);
     g.fillStyle = WHITE; g.fillRect(0, 0, cv.width, cv.height);
     if (img && img.naturalWidth) {
-      const s = Math[pic.fit === 'cover' ? 'max' : 'min'](cv.width / img.naturalWidth, cv.height / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s;
+      const s = Math[pic.fit === 'cover' && words ? 'max' : 'min'](cv.width / img.naturalWidth, cv.height / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s;
       g.drawImage(img, (cv.width - w) / 2, (cv.height - h) / 2, w, h); if (words) { g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(0, 0, cv.width, cv.height); }
     }
     if (pic.play) {   // a video: the play sign, as in Preview
@@ -366,48 +383,63 @@
     }
     return { pw: cv.width, ph: cv.height, data: atob(cv.toDataURL('image/jpeg', 0.85).split(',')[1]) };
   }
-  function drawSlide(F, s, x, y, z, no, pic) {
-    if (pic) F.image(pic, x, y, CW, CH, R);
-    F.frame(x, y, CW, CH, R, '#3A3F47', 0.9);
-    const r = slideRows(s, z, true);
-    const most = Math.max(...r.blocks.map(b => tall(b.rows)));   // (two columns begin at the same height)
+  function drawSlide(F, s, x, y, high, z, no, pic) {
+    if (pic) F.image(pic, x, y, CW, high, R);
+    F.frame(x, y, CW, high, R, '#3A3F47', 0.9);
+    const r = slideRows(s, z, true), space = high - TOP - LOW, most = Math.max(...r.blocks.map(b => tall(b.rows)));   // (two columns begin at the same height)
     for (const b of r.blocks) {
-      let at = y + TOP + Math.max(0, (SPACE - most) / 2);
+      let at = y + TOP + Math.max(0, (space - most) / 2);
       for (const row of b.rows) { for (const p of row.parts) F.text(p.t, x + b.x + p.x, at + row.h * 0.5 + z * 0.35 - p.up, p.f, p.z, p.c); at += row.h; }
     }
     // the section, in bold, and the number: over everything (on a picture each has a white spot behind it)
-    const tz = 14, part = s.part ? '(' + s.part + ')' : '', tw = width(s.tag, BOLD) * tz + (part ? width(' ' + part, REG) * tz : 0), nw = width(String(no), REG) * 12.5;
-    if (pic) { F.box(x + 7, y + 7, tw + 14, 22, 4, WHITE); F.box(x + CW - nw - 21, y + 7, nw + 14, 22, 4, WHITE); }
-    F.text(s.tag, x + 14, y + 23, BOLD, tz, BLACK); if (part) F.text(part, x + 14 + width(s.tag + ' ', BOLD) * tz, y + 23, REG, tz, BLACK);
-    F.text(String(no), x + CW - 14 - nw, y + 23, REG, 12.5, GREY);
+    const tz = 15, part = s.part ? '(' + s.part + ')' : '', tw = width(s.tag, BOLD) * tz + (part ? width(' ' + part, REG) * tz : 0), nw = width(String(no), REG) * 13;
+    if (pic) { F.box(x + 6, y + 5, tw + 12, 21, 4, WHITE); F.box(x + CW - nw - 18, y + 5, nw + 12, 21, 4, WHITE); }
+    F.text(s.tag, x + 12, y + 20.5, BOLD, tz, BLACK); if (part) F.text(part, x + 12 + width(s.tag + ' ', BOLD) * tz, y + 20.5, REG, tz, BLACK);
+    F.text(String(no), x + CW - 12 - nw, y + 20.5, REG, 13, GREY);
+  }
+  const cut = (t, f, z, max) => { if (width(t, f) * z <= max) return t; const a = Array.from(t); while (a.length > 1 && width(a.join('') + '\u2026', f) * z > max) a.pop(); return a.join('').trim() + '\u2026'; };
+  /* What stands over the slides of an item, on each of its pages, and under them: { h, foot, parts: [{ t, x, y, f, z, c }], low: [the same, from the foot's top] }
+     The note is at the right, as big as fits in the two rows that the title and the line under it take; only a very long one makes the top higher. */
+  function around(it) {
+    const parts = [], low = [], name = label(it); let h = 32, room = WIDE;
+    if (it.note) {
+      const max = Math.max(WIDE * 0.5, WIDE - width(name, BOLD) * 17 - 20); let z = 13, list = [];
+      const rows = t => { const r = wrapWords(t, BOLD, z, max, 0); return r.length > 1 ? evenly(t, BOLD, z, max, r) : r; };
+      for (; z >= 9; z -= 0.5) { list = it.note.split('\n').reduce((a, t) => a.concat(t.trim() ? rows(t) : []), []); if (list.length * z * 1.2 <= 31) break; }
+      if (z < 9) z = 9;
+      const wide = Math.max(...list.map(t => width(t, BOLD) * z));
+      list.forEach((t, i) => parts.push({ t, x: WIDE - width(t, BOLD) * z, y: z * 0.95 + i * z * 1.2, f: BOLD, z, c: BLACK }));
+      h = Math.max(h, list.length * z * 1.2 + 3); room = WIDE - wide - 16;
+    }
+    let z = 17; while (z > 13 && width(name, BOLD) * z > room) z -= 0.5;
+    parts.push({ t: cut(name, BOLD, z, room), x: 0, y: 14, f: BOLD, z, c: INK });
+    if (it.meta) parts.push({ t: cut(it.meta, REG, 10.5, room), x: 0, y: 26.5, f: REG, z: 10.5, c: GREY });
+    // whose song it is: at the foot of its pages
+    let foot = 11;
+    if (it.credit) { const list = wrapWords(it.credit, REG, 7.5, WIDE - 150, 0); list.forEach((t, i) => low.push({ t, x: 0, y: 9 + i * 9, f: REG, z: 7.5, c: GREY })); foot = 2 + list.length * 9; }
+    return { h, foot, parts, low };
   }
   async function slides({ title, items, progress }) {
     known = new Map();
-    const F = newFile(title), bottom = SH - SM; let y = 0, k = 0; const all = items.reduce((n, it) => n + it.slides.length, 0);
-    const turn = () => { F.page(SW, SH); y = SM; };
-    const cut = (t, f, z, max) => { if (width(t, f) * z <= max) return t; const a = Array.from(t); while (a.length > 1 && width(a.join('') + '\u2026', f) * z > max) a.pop(); return a.join('').trim() + '\u2026'; };
+    const F = newFile(title), all = items.reduce((n, it) => n + it.slides.length, 0); let k = 0;
     for (const it of items) {
       if (!it.slides.length) continue;
-      if (!F.count || y + (it.credit ? 37 : 28) + CH > bottom) turn(); else y += 6;
-      const t = cut(label(it), BOLD, 15, (SW - 2 * SM) * 0.62), tw = width(t, BOLD) * 15; F.mark(label(it));
-      const m = it.meta ? cut(it.meta, REG, 11, SW - 2 * SM - tw - 10) : '', mw = m ? width(m, REG) * 11 + 10 : 0;
-      F.text(t, SM, y + 14, BOLD, 15, INK); if (m) F.text(m, SM + tw + 10, y + 14, REG, 11, GREY); y += 22;
-      if (it.credit) {   // whose song it is: at the right of the title where there is room, otherwise a small line under it
-        const c = cut(it.credit, REG, 8, SW - 2 * SM), cw = width(c, REG) * 8, beside = tw + mw + cw + 24 <= SW - 2 * SM;
-        F.text(c, beside ? SW - SM - cw : SM, beside ? y - 8 : y + 3, REG, 8, GREY); if (!beside) y += 9;
-      }
-      const sizes = it.slides.map(best), same = Math.max(Math.min(...sizes), WHOLE);
+      const a = around(it), boxes = n => (H - 2 * M - a.h - a.foot - (n - 1) * GAP) / n; let per = PER, high = boxes(per), sizes = sizesOf(it, high);
+      if (Math.ceil(it.slides.length / 4) < Math.ceil(it.slides.length / PER)) { const z = sizesOf(it, boxes(4)); if (Math.min(...z) >= BIG_ENOUGH) { per = 4; high = boxes(4); sizes = z; } }
       for (let i = 0; i < it.slides.length; i++) {
-        if (i && i % COLS === 0) { y += CH + GAP; if (y + CH > bottom) { turn(); F.text(cut(label(it), REG, 11, 600) + ' (goes on)', SM, y + 10, REG, 11, GREY); y += 18; } }
+        if (i % per === 0) {
+          F.page(W, H); if (!i) F.mark(label(it));
+          for (const p of a.parts) F.text(p.t, M + p.x, M + p.y, p.f, p.z, p.c);
+          for (const p of a.low) F.text(p.t, M + p.x, H - M - a.foot + p.y, p.f, p.z, p.c);
+        }
         const s = it.slides[i]; let pic = null;
-        if (s.pic) { try { pic = await loadPic(s.pic, !!(s.heading || s.text)); } catch (e) { if (!s.heading && !s.text) s.text = '(a picture that is not on this device)'; } }
-        drawSlide(F, s, SM + (i % COLS) * (CW + GAP), y, Math.min(same, sizes[i]), i + 1, pic);
+        if (s.pic) { try { pic = await loadPic(s.pic, !!(s.heading || s.text), high); } catch (e) { if (!s.heading && !s.text) s.text = '(a picture that is not on this device)'; } }
+        drawSlide(F, s, M, M + a.h + (i % per) * (high + GAP), high, sizes[i], i + 1, pic);
         k++; if (progress) await progress(k, all);
       }
-      y += CH + GAP;
     }
     // the schedule's name and the page's number at the foot of each page
-    for (let i = 0; i < F.count; i++) { F.on(i); F.text(title, SM, SH - 9, REG, 8, GREY); const p = `${i + 1} / ${F.count}`; F.text(p, SW - SM - width(p, REG) * 8, SH - 9, REG, 8, GREY); }
+    for (let i = 0; i < F.count; i++) { F.on(i); const no = ` \u00B7 ${i + 1} / ${F.count}`, t = cut(title, REG, 8, 140 - width(no, REG) * 8) + no; F.text(t, W - M - width(t, REG) * 8, H - M - 2, REG, 8, GREY); }
     return F.bytes();
   }
   window.CMPrint = { plain, slides };
