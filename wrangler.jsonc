@@ -6,17 +6,12 @@
 // (Uploading this folder by hand instead: make a Pages project and link the database there.)
 {
   "name": "hymnship",
-  "main": "_move.js",
+  "main": "_worker.js",
   "compatibility_date": "2025-10-01",
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
   },
-  "d1_databases": [
-    // For one day: the new database, and the one from before. Open /api/move on this website, and wait until it says Finished.
-    // Then put the usual wrangler.jsonc back (it has only the first line), and delete _move.js.
-    { "binding": "LIBRARY", "database_name": "app-database" },
-    { "binding": "EARLIER", "database_name": "worshiplink" }
-  ]
+  "d1_databases": [{ "binding": "LIBRARY", "database_name": "app-database" }]
 }

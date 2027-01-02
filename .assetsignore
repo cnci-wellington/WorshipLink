@@ -1,6 +1,5 @@
 # Not website files (Cloudflare Workers leaves these out): the library server, the Pages and Workers settings, tools' folders
 _worker.js
-_move.js
 _routes.json
 wrangler.jsonc
 .git
